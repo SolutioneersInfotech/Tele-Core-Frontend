@@ -12,6 +12,7 @@ import AdminSettings from "pages/admin-settings";
 import Login from "pages/login";
 import UserProfile from "pages/user-profile";
 import NotFound from "pages/NotFound";
+import TrainCallingAgent from "pages/train-calling-agent"
 
 const Routes = () => {
   return (
@@ -29,6 +30,7 @@ const Routes = () => {
         <Route path="/call-templates" element={<CallTemplates />} />
         <Route path="/contacts-management" element={<ContactsManagement />} />
         <Route path="/admin-settings" element={<AdminSettings />} />
+        <Route path="/train-agent" element={<TrainCallingAgent />} />
         <Route path="*" element={<NotFound />} />
       </RouterRoutes>
       </ErrorBoundary>

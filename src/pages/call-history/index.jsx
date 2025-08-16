@@ -7,6 +7,7 @@ import CallHistoryTable from './components/CallHistoryTable';
 import AudioPlayerModal from './components/AudioPlayerModal';
 import CallHistoryPagination from './components/CallHistoryPagination';
 import CallHistoryStats from './components/CallHistoryStats';
+import { useRecordings } from 'api/hook/getTwilioCallRecording';
 
 const CallHistory = () => {
   const [filters, setFilters] = useState({
@@ -293,6 +294,9 @@ const CallHistory = () => {
     setCurrentPage(1);
     setSelectedCalls([]);
   }, [filters]);
+
+
+  
 
   return (
     <div className="min-h-screen bg-background">

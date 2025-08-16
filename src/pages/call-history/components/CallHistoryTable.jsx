@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import Icon from '../../../components/AppIcon';
 import Button from '../../../components/ui/Button';
 import { Checkbox } from '../../../components/ui/Checkbox';
+import { useRecordings } from 'api/hook/getTwilioCallRecording';
 
 const CallHistoryTable = ({ 
   callHistory, 
@@ -78,6 +79,13 @@ const CallHistoryTable = ({
 
   const isAllSelected = selectedCalls.length === callHistory.length && callHistory.length > 0;
   const isIndeterminate = selectedCalls.length > 0 && selectedCalls.length < callHistory.length;
+
+    const { data, isLoading, error } = useRecordings();
+
+  if (isLoading) return <p>Loading...</p>;
+  if (error) return <p>Error fetching recordings</p>;
+
+  console.log("data", data);
 
   return (
     <div className="bg-card border border-border rounded-lg overflow-hidden">

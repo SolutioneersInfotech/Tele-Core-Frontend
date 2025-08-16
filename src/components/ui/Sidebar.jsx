@@ -51,6 +51,13 @@ const Sidebar = () => {
       icon: 'Settings',
       badge: null
     },
+    { 
+      id: 'voiceTrainer', 
+      label: 'Train Calling Agent', 
+      path: '/train-agent', 
+      icon: 'Mic',
+      badge: null
+    },
   ];
 
   // Load sidebar state from localStorage
