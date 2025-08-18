@@ -107,7 +107,7 @@ form.append("name", `User Voice ${Date.now()}`);
       // console.log("NEXT_PUBLIC_ELEVENLABS_API_KEY", process.env.NEXT_PUBLIC_ELEVENLABS_API_KEY);
       
 
-      const res = await fetch(`http://localhost:5000/api/train-voice`, {
+      const res = await fetch(`https://tele-core-production.up.railway.app/api/train-voice`, {
         method: "POST",
         body: form,
       });

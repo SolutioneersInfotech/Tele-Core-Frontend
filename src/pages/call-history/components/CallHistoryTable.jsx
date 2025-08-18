@@ -306,7 +306,7 @@ const CallHistoryTable = ({
                         <div className="mt-4">
                           <audio controls autoPlay>
                             <source
-                              src={`http://localhost:5000/api/play-recordings/${call.sid}`}
+                              src={`https://tele-core-production.up.railway.app/api/play-recordings/${call.sid}`}
                               type="audio/mpeg"
                             />
                             Your browser does not support the audio element.
