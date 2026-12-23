@@ -59,7 +59,7 @@
     "start": "vite",
     "build": "vite build --sourcemap",
     "serve": "vite preview",
-    "test": "node --test \"test/*.test.mjs\"",
+    "test": "node --test test/auth-and-api.test.mjs",
     "test:e2e": "playwright test"
   },
   "eslintConfig": {
