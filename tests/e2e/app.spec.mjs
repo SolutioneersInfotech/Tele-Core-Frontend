@@ -1,0 +1,233 @@
+import { test, expect } from '@playwright/test';
+
+function setupMockApi(page, options = {}) {
+  const agents = [];
+  const contacts = [];
+  const templates = [];
+  const sessions = [];
+
+  return page.route('http://localhost:8080/api/v1/**', async (route) => {
+    const url = new URL(route.request().url());
+    const method = route.request().method();
+    const path = url.pathname;
+
+    if (options.failAgents && path === '/api/v1/agents' && method === 'POST') {
+      return route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: JSON.stringify({ code: 'internal_error', message: 'Simulated backend failure' }),
+      });
+    }
+
+    if (path === '/api/v1/me') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          flow: 'user',
+          userId: 'user_1',
+          clientId: 'tele-core-web',
+          appId: 'tele-core',
+          orgId: 'org_1',
+          email: 'owner@acme.in',
+          roles: ['admin'],
+          permissions: ['telecore:calls.read', 'telecore:calls.write'],
+        }),
+      });
+    }
+
+    if (path === '/api/v1/tts/providers') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          defaultTtsProvider: 'google',
+          tts: {
+            google: { enabled: true, configured: true },
+            sarvam: { enabled: true, configured: false },
+            elevenlabs: { enabled: false, configured: false },
+          },
+          voices: [{ id: 'en-IN-Wavenet-C', name: 'en-IN-Wavenet-C', provider: 'google', modelTier: 'wavenet', languageCodes: ['en-IN'] }],
+        }),
+      });
+    }
+
+    if (path === '/api/v1/ready') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ready: true,
+          checks: { mongodb: 'connected', auth: 'configured', streamSigningSecret: 'configured' },
+          providers: { tts: { google: { configured: true }, sarvam: { configured: false }, elevenlabs: { enabled: false } } },
+        }),
+      });
+    }
+
+    if (path === '/api/v1/dashboard/summary') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          metrics: { totalCalls: sessions.length, completedCalls: sessions.length, successRate: 100, avgDurationSeconds: 32 },
+          usage: {
+            periodKey: '2026-12',
+            callsCount: sessions.length,
+            activeCallsCount: 0,
+            ttsCharacters: 120,
+            estimatedCostUsd: 0.01,
+            limits: { maxConcurrentCallsPerTenant: 3, maxMonthlyCallsPerTenant: 500, maxCallDurationSeconds: 600, maxMonthlyCostUsdPerTenant: 50 },
+          },
+          recentCalls: sessions,
+          providers: { tts: { google: { configured: true }, sarvam: { configured: false }, elevenlabs: { enabled: false } }, telephony: { twilioConfigured: true }, llm: { geminiConfigured: true } },
+        }),
+      });
+    }
+
+    if (path === '/api/v1/agents' && method === 'GET') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: agents }) });
+    }
+    if (path === '/api/v1/agents' && method === 'POST') {
+      const body = JSON.parse(route.request().postData() || '{}');
+      const created = { agentId: `ag_${agents.length + 1}`, version: 1, ...body };
+      agents.push(created);
+      return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(created) });
+    }
+
+    if (path === '/api/v1/contacts' && method === 'GET') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: contacts }) });
+    }
+    if (path === '/api/v1/contacts' && method === 'POST') {
+      const body = JSON.parse(route.request().postData() || '{}');
+      const created = { contactId: `ct_${contacts.length + 1}`, ...body };
+      contacts.push(created);
+      return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(created) });
+    }
+
+    if (path === '/api/v1/templates' && method === 'GET') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: templates }) });
+    }
+
+    if (path === '/api/v1/calls/test' && method === 'POST') {
+      const body = JSON.parse(route.request().postData() || '{}');
+      const created = {
+        voiceSessionId: 'vs_e2e_1',
+        direction: 'outbound',
+        isTestCall: true,
+        callStatus: 'completed',
+        status: 'ended',
+        outcome: 'qualified',
+        durationSeconds: 32,
+        toNumber: '+919876543210',
+        createdAt: new Date().toISOString(),
+        ...body,
+      };
+      sessions.push(created);
+      return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(created) });
+    }
+
+    if (path === '/api/v1/sessions' && method === 'GET') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: sessions, total: sessions.length }) });
+    }
+
+    if (path === '/api/v1/sessions/vs_e2e_1/transcript') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          voiceSessionId: 'vs_e2e_1',
+          status: 'ended',
+          callStatus: 'completed',
+          outcome: 'qualified',
+          durationSeconds: 32,
+          turns: [
+            { turnId: 't1', sequence: 1, role: 'assistant', text: 'Hello! Calling from Acme.', intent: 'greeting' },
+            { turnId: 't2', sequence: 2, role: 'user', text: 'Yes, I would like a demo.' },
+          ],
+        }),
+      });
+    }
+
+    return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ code: 'not_found', message: 'Not found' }) });
+  });
+}
+
+test('Landing page, legal navigation, and protected route redirect', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: /AI Voice Agents for Lead Qualification/i })).toBeVisible();
+  await page.getByRole('link', { name: 'Privacy Policy' }).click();
+  await expect(page.getByRole('heading', { name: 'Privacy Policy' })).toBeVisible();
+
+  await page.goto('/dashboard');
+  await expect(page).toHaveURL(/\/login/);
+  await expect(page.getByRole('button', { name: /Continue with Solutioneers ID/i })).toBeVisible();
+});
+
+test('OIDC callback, agent/contact CRUD, guided test call, transcript viewing, and API error handling', async ({ page }) => {
+  await setupMockApi(page);
+
+  // Mock OIDC token endpoint
+  await page.route('https://auth.solutioneers.in/oauth/token', async (route) => {
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ access_token: 'mock_access_jwt', refresh_token: 'mock_refresh', expires_in: 900 }),
+    });
+  });
+
+  // Seed PKCE state before visiting /auth/callback
+  await page.goto('/login');
+  await page.evaluate(() => {
+    sessionStorage.setItem(
+      'telecore_pkce_state',
+      JSON.stringify({ codeVerifier: 'ver_1', state: 'st_1', nonce: 'n_1', createdAt: Date.now() }),
+    );
+  });
+
+  await page.goto('/auth/callback?code=code_123&state=st_1');
+  await expect(page).toHaveURL(/\/dashboard/);
+  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+
+  // Create AI Agent
+  await page.goto('/agents');
+  await page.getByPlaceholder('e.g. Inbound Lead Qualifier').fill('E2E Qualifier');
+  await page.getByPlaceholder(/Describe persona/i).fill('Qualify leads politely.');
+  await page.getByRole('button', { name: 'Create Agent' }).click();
+  await expect(page.getByText(/Created agent "E2E Qualifier"/i)).toBeVisible();
+
+  // Create Contact
+  await page.goto('/contacts-management');
+  await page.getByPlaceholder('Riya Sharma').fill('Aarav Mehta');
+  await page.getByPlaceholder('+919876543210').fill('+919876543210');
+  await page.getByRole('button', { name: 'Add Contact' }).click();
+  await expect(page.getByText(/Added contact "Aarav Mehta"/i)).toBeVisible();
+
+  // Guided Test Call & Transcript
+  await page.goto('/start-call-campaign');
+  await expect(page.getByText(/Consent granted and contact is not opted out/i)).toBeVisible();
+  await page.getByRole('button', { name: /Initiate Permitted Test Call/i }).click();
+  await expect(page.getByText('vs_e2e_1')).toBeVisible();
+  await expect(page.getByText('Hello! Calling from Acme.')).toBeVisible();
+
+  // Call History & Transcript Modal
+  await page.goto('/call-history');
+  await page.getByRole('button', { name: 'View' }).click();
+  await expect(page.getByText('Yes, I would like a demo.')).toBeVisible();
+});
+
+test('Displays actionable error banner on backend API failure', async ({ page }) => {
+  await setupMockApi(page, { failAgents: true });
+  await page.goto('/login');
+  await page.evaluate(() => {
+    sessionStorage.setItem(
+      'telecore_oidc_session',
+      JSON.stringify({ accessToken: 'tok_1', expiresAt: Date.now() + 60000 }),
+    );
+  });
+
+  await page.goto('/agents');
+  await page.getByPlaceholder('e.g. Inbound Lead Qualifier').fill('Broken Agent');
+  await page.getByPlaceholder(/Describe persona/i).fill('Prompt');
+  await page.getByRole('button', { name: 'Create Agent' }).click();
+  await expect(page.getByRole('alert')).toContainText('Simulated backend failure');
+});

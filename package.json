@@ -59,7 +59,8 @@
     "start": "vite",
     "build": "vite build --sourcemap",
     "serve": "vite preview",
-    "test": "node --test \"test/*.test.mjs\""
+    "test": "node --test \"test/*.test.mjs\"",
+    "test:e2e": "playwright test"
   },
   "eslintConfig": {
     "extends": [
@@ -80,6 +81,7 @@
     ]
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/aspect-ratio": "^0.4.2",
     "@tailwindcss/container-queries": "^0.1.1",
     "@tailwindcss/line-clamp": "^0.1.0",

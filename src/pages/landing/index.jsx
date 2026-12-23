@@ -183,8 +183,12 @@ const LandingPage = () => {
           </section>
         </main>
 
-        <footer className="border-t border-border py-6 px-4 sm:px-6 text-center text-xs text-muted-foreground">
-          Tele-Core by Solutioneers Infotech Pvt. Ltd. &bull; Secured by Solutioneers Auth Service
+        <footer className="border-t border-border py-6 px-4 sm:px-6 text-center text-xs text-muted-foreground flex flex-col sm:flex-row items-center justify-center gap-3">
+          <span>Tele-Core by Solutioneers Infotech Pvt. Ltd. &bull; Secured by Solutioneers Auth Service</span>
+          <span className="flex items-center gap-4">
+            <Link to="/privacy" className="hover:text-foreground underline">Privacy Policy</Link>
+            <Link to="/terms" className="hover:text-foreground underline">Terms of Service</Link>
+          </span>
         </footer>
       </div>
     </>

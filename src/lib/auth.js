@@ -1,5 +1,8 @@
 const AUTH_STORAGE_KEY = 'telecore_oidc_session';
 const PKCE_STATE_KEY = 'telecore_pkce_state';
+const USED_CODES_KEY = 'telecore_used_auth_codes';
+
+let refreshInFlight = null;
 
 export function getAuthConfig() {
   const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:5173';
@@ -8,6 +11,7 @@ export function getAuthConfig() {
     clientId: import.meta.env?.VITE_AUTH_CLIENT_ID || 'tele-core-web',
     audience: import.meta.env?.VITE_AUTH_AUDIENCE || 'https://api.tele-core.solutioneers.internal',
     redirectUri: import.meta.env?.VITE_AUTH_REDIRECT_URI || `${origin}/auth/callback`,
+    postLogoutRedirectUri: import.meta.env?.VITE_AUTH_POST_LOGOUT_REDIRECT_URI || `${origin}/login`,
     scope: import.meta.env?.VITE_AUTH_SCOPE || 'openid profile email offline_access',
   };
 }
@@ -16,6 +20,18 @@ function base64UrlEncode(bytes) {
   let str = '';
   for (const b of bytes) str += String.fromCharCode(b);
   return btoa(str).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function decodeJwtPayload(token) {
+  try {
+    const parts = String(token || '').split('.');
+    if (parts.length !== 3) return null;
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const pad = base64.length % 4 === 0 ? '' : '='.repeat(4 - (base64.length % 4));
+    return JSON.parse(atob(base64 + pad));
+  } catch {
+    return null;
+  }
 }
 
 export function randomString(bytesLength = 24) {
@@ -58,6 +74,19 @@ export async function startOidcLogin() {
   window.location.assign(url.toString());
 }
 
+function markCodeUsed(code) {
+  try {
+    const raw = sessionStorage.getItem(USED_CODES_KEY);
+    const list = raw ? JSON.parse(raw) : [];
+    if (list.includes(code)) return false;
+    const next = [...list.slice(-19), code];
+    sessionStorage.setItem(USED_CODES_KEY, JSON.stringify(next));
+    return true;
+  } catch {
+    return true;
+  }
+}
+
 export async function handleOidcCallback(searchParams, fetchImpl = fetch) {
   const error = searchParams.get('error');
   if (error) {
@@ -70,12 +99,20 @@ export async function handleOidcCallback(searchParams, fetchImpl = fetch) {
     throw new Error('Missing authorization code or state in callback.');
   }
 
+  if (!markCodeUsed(code)) {
+    throw new Error('Authorization code has already been processed (replay blocked).');
+  }
+
   const rawPkce = sessionStorage.getItem(PKCE_STATE_KEY);
+  sessionStorage.removeItem(PKCE_STATE_KEY);
   if (!rawPkce) {
     throw new Error('PKCE session expired or missing. Please sign in again.');
   }
   const pkce = JSON.parse(rawPkce);
-  sessionStorage.removeItem(PKCE_STATE_KEY);
+
+  if (pkce.createdAt && Date.now() - pkce.createdAt > 10 * 60 * 1000) {
+    throw new Error('Login request expired. Please sign in again.');
+  }
 
   if (pkce.state !== returnedState) {
     throw new Error('OAuth state mismatch. Possible CSRF detected.');
@@ -107,26 +144,113 @@ export async function handleOidcCallback(searchParams, fetchImpl = fetch) {
     throw new Error('Token response missing access_token.');
   }
 
+  if (tokenData.id_token) {
+    const idClaims = decodeJwtPayload(tokenData.id_token);
+    if (!idClaims || idClaims.nonce !== pkce.nonce) {
+      throw new Error('OIDC id_token nonce mismatch.');
+    }
+    if (idClaims.iss && idClaims.iss.replace(/\/+$/, '') !== cfg.issuer) {
+      throw new Error('OIDC id_token issuer mismatch.');
+    }
+  }
+
   const session = {
     accessToken: tokenData.access_token,
     refreshToken: tokenData.refresh_token || null,
+    idToken: tokenData.id_token || null,
     expiresAt: Date.now() + Number(tokenData.expires_in || 900) * 1000,
   };
   saveSession(session);
   return session;
 }
 
+export async function refreshAccessToken(fetchImpl = fetch) {
+  if (refreshInFlight) return refreshInFlight;
+
+  const current = getSession({ allowExpiredWithRefresh: true });
+  if (!current?.refreshToken) {
+    clearSession();
+    return null;
+  }
+
+  refreshInFlight = (async () => {
+    try {
+      const cfg = getAuthConfig();
+      const body = new URLSearchParams({
+        grant_type: 'refresh_token',
+        client_id: cfg.clientId,
+        refresh_token: current.refreshToken,
+        resource: cfg.audience,
+      });
+
+      const res = await fetchImpl(`${cfg.issuer}/oauth/token`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body,
+      });
+
+      if (!res.ok) {
+        clearSession();
+        return null;
+      }
+
+      const tokenData = await res.json();
+      if (!tokenData.access_token) {
+        clearSession();
+        return null;
+      }
+
+      const updated = {
+        accessToken: tokenData.access_token,
+        refreshToken: tokenData.refresh_token || current.refreshToken,
+        idToken: tokenData.id_token || current.idToken || null,
+        expiresAt: Date.now() + Number(tokenData.expires_in || 900) * 1000,
+      };
+      saveSession(updated);
+      return updated;
+    } catch {
+      clearSession();
+      return null;
+    } finally {
+      refreshInFlight = null;
+    }
+  })();
+
+  return refreshInFlight;
+}
+
+export async function getValidAccessToken(fetchImpl = fetch) {
+  const session = getSession({ allowExpiredWithRefresh: true });
+  if (!session) return null;
+
+  const skewMs = 30 * 1000;
+  if (!session.expiresAt || Date.now() + skewMs < session.expiresAt) {
+    return session.accessToken;
+  }
+
+  if (session.refreshToken) {
+    const refreshed = await refreshAccessToken(fetchImpl);
+    return refreshed?.accessToken || null;
+  }
+
+  clearSession();
+  return null;
+}
+
 export function saveSession(session) {
   sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(session));
 }
 
-export function getSession() {
+export function getSession(opts = {}) {
   try {
     const raw = sessionStorage.getItem(AUTH_STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (!parsed?.accessToken) return null;
     if (parsed.expiresAt && Date.now() >= parsed.expiresAt) {
+      if (opts.allowExpiredWithRefresh && parsed.refreshToken) {
+        return parsed;
+      }
       clearSession();
       return null;
     }
@@ -143,7 +267,37 @@ export function clearSession() {
   localStorage.removeItem('user_data');
 }
 
-export function logout() {
+export async function logout({ redirectToIdp = true, fetchImpl = fetch } = {}) {
+  const current = getSession({ allowExpiredWithRefresh: true });
+  const cfg = getAuthConfig();
+
+  if (current?.refreshToken) {
+    try {
+      await fetchImpl(`${cfg.issuer}/oauth/token/revocation`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          token: current.refreshToken,
+          token_type_hint: 'refresh_token',
+          client_id: cfg.clientId,
+        }),
+      });
+    } catch {
+      // best-effort revocation
+    }
+  }
+
   clearSession();
-  window.location.assign('/login');
+
+  if (typeof window !== 'undefined') {
+    if (redirectToIdp && current?.idToken) {
+      const url = new URL(`${cfg.issuer}/oauth/session/end`);
+      url.searchParams.set('id_token_hint', current.idToken);
+      url.searchParams.set('client_id', cfg.clientId);
+      url.searchParams.set('post_logout_redirect_uri', cfg.postLogoutRedirectUri);
+      window.location.assign(url.toString());
+      return;
+    }
+    window.location.assign('/login');
+  }
 }

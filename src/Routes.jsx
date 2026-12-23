@@ -7,6 +7,8 @@ import ProtectedRoute from "components/ProtectedRoute";
 import LandingPage from "pages/landing";
 import Login from "pages/login";
 import OidcCallback from "pages/auth/Callback";
+import PrivacyPage from "pages/legal/Privacy";
+import TermsPage from "pages/legal/Terms";
 import Dashboard from "pages/dashboard";
 import AgentsPage from "pages/agents";
 import StartCallGuidedWorkflow from "pages/start-call-campaign";
@@ -27,6 +29,8 @@ const Routes = () => {
           <Route path="/" element={<LandingPage />} />
           <Route path="/login" element={<Login />} />
           <Route path="/auth/callback" element={<OidcCallback />} />
+          <Route path="/privacy" element={<PrivacyPage />} />
+          <Route path="/terms" element={<TermsPage />} />
 
           {/* Protected SaaS routes */}
           <Route

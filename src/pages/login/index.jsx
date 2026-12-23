@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { Link, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet';
 import { Phone, ShieldCheck, ArrowRight, AlertCircle, Loader2 } from 'lucide-react';
 import Button from '../../components/ui/Button';
@@ -8,8 +8,13 @@ import { getAuthConfig, getSession, startOidcLogin } from '../../lib/auth';
 const Login = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams] = useSearchParams();
   const [isRedirecting, setIsRedirecting] = useState(false);
-  const [error, setError] = useState(location.state?.error || null);
+  const reason = searchParams.get('reason');
+  const initialError =
+    location.state?.error ||
+    (reason === 'session_expired' ? 'Your session has expired. Please sign in again.' : null);
+  const [error, setError] = useState(initialError);
   const authConfig = getAuthConfig();
 
   useEffect(() => {
