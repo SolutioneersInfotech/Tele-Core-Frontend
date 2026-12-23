@@ -1,155 +1,199 @@
 import React, { useEffect, useState } from 'react';
-import Header from '../../components/ui/Header';
+import { Link } from 'react-router-dom';
+import { Phone, PhoneCall, Target, Clock, AlertCircle, ArrowRight, Loader2, ShieldCheck } from 'lucide-react';
 import Sidebar from '../../components/ui/Sidebar';
-import FloatingCTA from '../../components/ui/FloatingCTA';
-import MetricCard from './components/MetricCard';
-import CallOutcomesChart from './components/CallOutcomesChart';
-import CallVolumeChart from './components/CallVolumeChart';
-import RecentActivityFeed from './components/RecentActivityFeed';
-import AIInsightsPanel from './components/AIInsightsPanel';
-import QuickActions from './components/QuickActions';
+import Button from '../../components/ui/Button';
+import { teleCoreApi } from '../../lib/api';
 
 const Dashboard = () => {
-  const [isLoading, setIsLoading] = useState(true);
+  const [summary, setSummary] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
-    // Simulate loading time for dashboard data
-    const timer = setTimeout(() => {
-      setIsLoading(false);
-    }, 1000);
-
-    return () => clearTimeout(timer);
+    let active = true;
+    (async () => {
+      try {
+        const data = await teleCoreApi.getDashboardSummary();
+        if (active) setSummary(data);
+      } catch (err) {
+        if (active) setError(err.message || 'Failed to load dashboard summary.');
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const metricsData = [
-    {
-      title: 'Total Calls Made',
-      value: '2,847',
-      change: '+12.5%',
-      changeType: 'increase',
-      icon: 'Phone',
-      color: 'primary'
-    },
-    {
-      title: 'Calls Completed',
-      value: '2,156',
-      change: '+8.3%',
-      changeType: 'increase',
-      icon: 'PhoneCall',
-      color: 'success'
-    },
-    {
-      title: 'Success Rate',
-      value: '75.7%',
-      change: '+2.1%',
-      changeType: 'increase',
-      icon: 'Target',
-      color: 'accent'
-    },
-    {
-      title: 'Top Template',
-      value: 'Product Demo',
-      change: '89% success',
-      changeType: 'increase',
-      icon: 'FileText',
-      color: 'warning'
-    }
-  ];
-
-  if (isLoading) {
-    return (
-      <div className="min-h-screen bg-background">
-        <Sidebar />
-        <main className="lg:ml-64 pt-16">
-          <div className="p-6">
-            <div className="flex items-center justify-center h-96">
-              <div className="text-center">
-                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
-                <p className="text-muted-foreground">Loading dashboard...</p>
-              </div>
-            </div>
-          </div>
-        </main>
-      </div>
-    );
-  }
+  const metrics = summary?.metrics || {};
+  const usage = summary?.usage || {};
+  const limits = usage.limits || {};
+  const providers = summary?.providers || {};
 
   return (
     <div className="min-h-screen bg-background">
       <Sidebar />
-      <FloatingCTA />
-      
-      <main className="lg:ml-64">
-        <div className="p-6 space-y-6">
-          {/* Page Header */}
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-2xl font-bold text-foreground">Dashboard</h1>
-              <p className="text-muted-foreground mt-1">
-                Welcome back! Here's your campaign overview for today.
-              </p>
-            </div>
-            <div className="text-sm text-muted-foreground">
-              Last updated: {new Date().toLocaleString('en-US', {
-                month: 'short',
-                day: 'numeric',
-                hour: '2-digit',
-                minute: '2-digit'
+      <main className="lg:ml-64 p-4 sm:p-6 pt-16 lg:pt-6 space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold text-foreground">Dashboard</h1>
+            <p className="text-sm text-muted-foreground mt-1">
+              Live tenant metrics, provider readiness, and recent voice sessions.
+            </p>
+          </div>
+          <Link to="/start-call-campaign">
+            <Button variant="default" className="gap-2">
+              <Phone className="w-4 h-4" />
+              <span>Guided Test Call</span>
+              <ArrowRight className="w-4 h-4" />
+            </Button>
+          </Link>
+        </div>
+
+        {error && (
+          <div role="alert" className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+            <AlertCircle className="w-4 h-4 flex-shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        {loading ? (
+          <div className="bg-card border border-border rounded-xl p-12 text-center text-muted-foreground">
+            <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2" />
+            Loading live dashboard metrics...
+          </div>
+        ) : (
+          <>
+            {/* Real Metrics */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {[
+                { label: 'Total Calls', value: metrics.totalCalls ?? 0, icon: Phone },
+                { label: 'Completed Calls', value: metrics.completedCalls ?? 0, icon: PhoneCall },
+                { label: 'Completion Rate', value: `${metrics.successRate ?? 0}%`, icon: Target },
+                { label: 'Avg Duration', value: `${metrics.avgDurationSeconds ?? 0}s`, icon: Clock },
+              ].map((card) => {
+                const IconComp = card.icon;
+                return (
+                  <div key={card.label} className="bg-card border border-border rounded-xl p-5">
+                    <div className="flex items-center justify-between text-muted-foreground text-xs font-medium">
+                      <span>{card.label}</span>
+                      <IconComp className="w-4 h-4 text-primary" />
+                    </div>
+                    <div className="text-2xl font-bold text-foreground mt-2">{card.value}</div>
+                  </div>
+                );
               })}
             </div>
-          </div>
 
-          {/* Metrics Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {metricsData.map((metric, index) => (
-              <MetricCard
-                key={index}
-                title={metric.title}
-                value={metric.value}
-                change={metric.change}
-                changeType={metric.changeType}
-                icon={metric.icon}
-                color={metric.color}
-              />
-            ))}
-          </div>
-
-          {/* Charts Section */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <CallOutcomesChart />
-            <CallVolumeChart />
-          </div>
-
-          {/* Activity and Insights Section */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <RecentActivityFeed />
-            <AIInsightsPanel />
-          </div>
-
-          {/* Quick Actions */}
-          <QuickActions />
-
-          {/* Campaign Status Banner */}
-          <div className="bg-gradient-to-r from-primary/10 to-accent/10 border border-primary/20 rounded-lg p-6">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center space-x-4">
-                <div className="w-12 h-12 bg-primary rounded-full flex items-center justify-center">
-                  <div className="w-3 h-3 bg-primary-foreground rounded-full animate-pulse"></div>
-                </div>
-                <div>
-                  <h3 className="font-semibold text-foreground">System Status: All Systems Operational</h3>
-                  <p className="text-sm text-muted-foreground">
-                    AI calling engine is running smoothly. Ready to process new campaigns.
-                  </p>
+            {/* Quotas & Provider Status */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div className="bg-card border border-border rounded-xl p-5 space-y-3">
+                <h2 className="font-semibold text-foreground flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-primary" />
+                  <span>Tenant Usage &amp; Quotas ({usage.periodKey || 'Current'})</span>
+                </h2>
+                <div className="grid grid-cols-2 gap-3 text-sm">
+                  <div className="p-3 rounded-lg bg-muted/40">
+                    <div className="text-xs text-muted-foreground">Monthly Calls</div>
+                    <div className="font-semibold text-foreground mt-0.5">
+                      {usage.callsCount ?? 0} / {limits.maxMonthlyCallsPerTenant ?? '-'}
+                    </div>
+                  </div>
+                  <div className="p-3 rounded-lg bg-muted/40">
+                    <div className="text-xs text-muted-foreground">Active Concurrency</div>
+                    <div className="font-semibold text-foreground mt-0.5">
+                      {usage.activeCallsCount ?? 0} / {limits.maxConcurrentCallsPerTenant ?? '-'}
+                    </div>
+                  </div>
+                  <div className="p-3 rounded-lg bg-muted/40">
+                    <div className="text-xs text-muted-foreground">TTS Characters</div>
+                    <div className="font-semibold text-foreground mt-0.5">
+                      {(usage.ttsCharacters ?? 0).toLocaleString()}
+                    </div>
+                  </div>
+                  <div className="p-3 rounded-lg bg-muted/40">
+                    <div className="text-xs text-muted-foreground">Est. Cost / Ceiling</div>
+                    <div className="font-semibold text-foreground mt-0.5">
+                      ${Number(usage.estimatedCostUsd ?? 0).toFixed(4)} / ${limits.maxMonthlyCostUsdPerTenant ?? '-'}
+                    </div>
+                  </div>
                 </div>
               </div>
-              <div className="text-right">
-                <div className="text-sm font-medium text-success">99.9% Uptime</div>
-                <div className="text-xs text-muted-foreground">Last 30 days</div>
+
+              <div className="bg-card border border-border rounded-xl p-5 space-y-3">
+                <h2 className="font-semibold text-foreground">Provider Availability</h2>
+                <div className="space-y-2 text-sm">
+                  {[
+                    { name: 'Google Cloud TTS (Default)', ok: providers.tts?.google?.configured },
+                    { name: 'Sarvam AI Bulbul v4 Flash', ok: providers.tts?.sarvam?.configured },
+                    { name: 'ElevenLabs TTS', ok: providers.tts?.elevenlabs?.configured, disabled: !providers.tts?.elevenlabs?.enabled },
+                    { name: 'Twilio Telephony', ok: providers.telephony?.twilioConfigured },
+                    { name: 'Gemini LLM', ok: providers.llm?.geminiConfigured },
+                  ].map((p) => (
+                    <div key={p.name} className="flex items-center justify-between py-1.5 border-b border-border last:border-0">
+                      <span className="text-foreground">{p.name}</span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-xs font-medium ${
+                          p.disabled
+                            ? 'bg-muted text-muted-foreground'
+                            : p.ok
+                              ? 'bg-emerald-500/10 text-emerald-600'
+                              : 'bg-amber-500/10 text-amber-600'
+                        }`}
+                      >
+                        {p.disabled ? 'Disabled' : p.ok ? 'Configured' : 'Unconfigured'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
-          </div>
-        </div>
+
+            {/* Recent Sessions */}
+            <div className="bg-card border border-border rounded-xl p-5">
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="font-semibold text-foreground">Recent Calls &amp; Sessions</h2>
+                <Link to="/call-history" className="text-xs font-medium text-primary hover:underline">
+                  View all history
+                </Link>
+              </div>
+              {(summary?.recentCalls || []).length === 0 ? (
+                <p className="text-sm text-muted-foreground py-4">
+                  No calls recorded yet. Use the Guided Test Call workflow to initiate your first permitted call.
+                </p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm text-left">
+                    <thead>
+                      <tr className="border-b border-border text-xs text-muted-foreground">
+                        <th className="py-2 pr-4">Session ID</th>
+                        <th className="py-2 pr-4">To</th>
+                        <th className="py-2 pr-4">Status</th>
+                        <th className="py-2 pr-4">Duration</th>
+                        <th className="py-2">Created</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {summary.recentCalls.map((call) => (
+                        <tr key={call.voiceSessionId} className="border-b border-border last:border-0">
+                          <td className="py-2.5 pr-4 font-mono text-xs">{call.voiceSessionId.slice(0, 14)}...</td>
+                          <td className="py-2.5 pr-4">{call.toNumber || 'Browser WS'}</td>
+                          <td className="py-2.5 pr-4">{call.callStatus}</td>
+                          <td className="py-2.5 pr-4">{call.durationSeconds}s</td>
+                          <td className="py-2.5 text-muted-foreground text-xs">
+                            {new Date(call.createdAt).toLocaleString()}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </>
+        )}
       </main>
     </div>
   );

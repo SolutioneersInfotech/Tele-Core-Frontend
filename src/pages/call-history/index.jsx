@@ -1,360 +1,158 @@
-import React, { useState, useEffect } from 'react';
-import Header from '../../components/ui/Header';
+import React, { useEffect, useState } from 'react';
+import { Clock, FileText, AlertCircle, Loader2, X, Lock } from 'lucide-react';
 import Sidebar from '../../components/ui/Sidebar';
-import FloatingCTA from '../../components/ui/FloatingCTA';
-import CallHistoryFilters from './components/CallHistoryFilters';
-import CallHistoryTable from './components/CallHistoryTable';
-import AudioPlayerModal from './components/AudioPlayerModal';
-import CallHistoryPagination from './components/CallHistoryPagination';
-import CallHistoryStats from './components/CallHistoryStats';
+import { teleCoreApi } from '../../lib/api';
 
 const CallHistory = () => {
-  const [filters, setFilters] = useState({
-    dateFrom: '',
-    dateTo: '',
-    status: '',
-    template: '',
-    outcome: '',
-    search: ''
-  });
-  
-  const [selectedCalls, setSelectedCalls] = useState([]);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(25);
-  const [sortConfig, setSortConfig] = useState({ key: 'dateTime', direction: 'desc' });
-  const [audioModalData, setAudioModalData] = useState(null);
-  const [isAudioModalOpen, setIsAudioModalOpen] = useState(false);
+  const [sessions, setSessions] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [selectedTranscript, setSelectedTranscript] = useState(null);
+  const [transcriptLoading, setTranscriptLoading] = useState(false);
 
-  // Mock call history data
-  const mockCallHistory = [
-    {
-      id: 1,
-      contactName: "Sarah Johnson",
-      phoneNumber: "+1 (555) 123-4567",
-      dateTime: "2025-01-29T09:30:00Z",
-      templateName: "Sales Introduction",
-      duration: 245,
-      status: "completed",
-      outcome: "interested",
-      hasRecording: true,
-      notes: "Showed interest in premium package"
-    },
-    {
-      id: 2,
-      contactName: "Michael Chen",
-      phoneNumber: "+1 (555) 234-5678",
-      dateTime: "2025-01-29T10:15:00Z",
-      templateName: "Product Demo",
-      duration: 180,
-      status: "completed",
-      outcome: "callback-requested",
-      hasRecording: true,
-      notes: "Requested callback for technical questions"
-    },
-    {
-      id: 3,
-      contactName: "Emily Rodriguez",
-      phoneNumber: "+1 (555) 345-6789",
-      dateTime: "2025-01-29T11:00:00Z",
-      templateName: "Lead Qualification",
-      duration: 0,
-      status: "failed",
-      outcome: "no-answer",
-      hasRecording: false,
-      notes: "No answer, voicemail left"
-    },
-    {
-      id: 4,
-      contactName: "David Thompson",
-      phoneNumber: "+1 (555) 456-7890",
-      dateTime: "2025-01-29T11:45:00Z",
-      templateName: "Follow-up Call",
-      duration: 320,
-      status: "completed",
-      outcome: "interested",
-      hasRecording: true,
-      notes: "Ready to proceed with purchase"
-    },
-    {
-      id: 5,
-      contactName: "Lisa Wang",
-      phoneNumber: "+1 (555) 567-8901",
-      dateTime: "2025-01-29T12:30:00Z",
-      templateName: "Customer Survey",
-      duration: 150,
-      status: "completed",
-      outcome: "not-interested",
-      hasRecording: true,
-      notes: "Not interested at this time"
-    },
-    {
-      id: 6,
-      contactName: "Robert Davis",
-      phoneNumber: "+1 (555) 678-9012",
-      dateTime: "2025-01-29T13:15:00Z",
-      templateName: "Sales Introduction",
-      duration: 0,
-      status: "pending",
-      outcome: null,
-      hasRecording: false,
-      notes: "Scheduled for later today"
-    },
-    {
-      id: 7,
-      contactName: "Jennifer Martinez",
-      phoneNumber: "+1 (555) 789-0123",
-      dateTime: "2025-01-29T14:00:00Z",
-      templateName: "Product Demo",
-      duration: 280,
-      status: "in-progress",
-      outcome: null,
-      hasRecording: false,
-      notes: "Currently in progress"
-    },
-    {
-      id: 8,
-      contactName: "James Wilson",
-      phoneNumber: "+1 (555) 890-1234",
-      dateTime: "2025-01-28T16:30:00Z",
-      templateName: "Lead Qualification",
-      duration: 195,
-      status: "completed",
-      outcome: "voicemail",
-      hasRecording: true,
-      notes: "Left detailed voicemail"
-    },
-    {
-      id: 9,
-      contactName: "Amanda Brown",
-      phoneNumber: "+1 (555) 901-2345",
-      dateTime: "2025-01-28T15:45:00Z",
-      templateName: "Follow-up Call",
-      duration: 0,
-      status: "failed",
-      outcome: "wrong-number",
-      hasRecording: false,
-      notes: "Wrong number, need to update contact"
-    },
-    {
-      id: 10,
-      contactName: "Christopher Lee",
-      phoneNumber: "+1 (555) 012-3456",
-      dateTime: "2025-01-28T14:20:00Z",
-      templateName: "Customer Survey",
-      duration: 225,
-      status: "completed",
-      outcome: "interested",
-      hasRecording: true,
-      notes: "Very satisfied with service"
+  async function loadSessions() {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await teleCoreApi.listSessions({ limit: 50 });
+      setSessions(res.items || []);
+    } catch (err) {
+      setError(err.message || 'Failed to load call history.');
+    } finally {
+      setLoading(false);
     }
-  ];
+  }
 
-  // Mock statistics
-  const mockStats = {
-    totalCalls: 2847,
-    totalCallsChange: 12,
-    completedCalls: 2156,
-    completedCallsChange: 8,
-    successRate: 76,
-    successRateChange: 3,
-    avgDuration: "3:24",
-    avgDurationChange: -2
-  };
-
-  // Filter and sort data
-  const getFilteredAndSortedData = () => {
-    let filteredData = [...mockCallHistory];
-
-    // Apply filters
-    if (filters.search) {
-      const searchLower = filters.search.toLowerCase();
-      filteredData = filteredData.filter(call =>
-        call.contactName.toLowerCase().includes(searchLower) ||
-        call.phoneNumber.includes(searchLower) ||
-        call.notes.toLowerCase().includes(searchLower)
-      );
-    }
-
-    if (filters.status) {
-      filteredData = filteredData.filter(call => call.status === filters.status);
-    }
-
-    if (filters.template) {
-      filteredData = filteredData.filter(call => 
-        call.templateName.toLowerCase().includes(filters.template.toLowerCase())
-      );
-    }
-
-    if (filters.outcome) {
-      filteredData = filteredData.filter(call => call.outcome === filters.outcome);
-    }
-
-    if (filters.dateFrom) {
-      filteredData = filteredData.filter(call => 
-        new Date(call.dateTime) >= new Date(filters.dateFrom)
-      );
-    }
-
-    if (filters.dateTo) {
-      filteredData = filteredData.filter(call => 
-        new Date(call.dateTime) <= new Date(filters.dateTo + 'T23:59:59')
-      );
-    }
-
-    // Apply sorting
-    filteredData.sort((a, b) => {
-      let aValue = a[sortConfig.key];
-      let bValue = b[sortConfig.key];
-
-      if (sortConfig.key === 'dateTime') {
-        aValue = new Date(aValue);
-        bValue = new Date(bValue);
-      } else if (sortConfig.key === 'contact') {
-        aValue = a.contactName;
-        bValue = b.contactName;
-      }
-
-      if (aValue < bValue) {
-        return sortConfig.direction === 'asc' ? -1 : 1;
-      }
-      if (aValue > bValue) {
-        return sortConfig.direction === 'asc' ? 1 : -1;
-      }
-      return 0;
-    });
-
-    return filteredData;
-  };
-
-  let filteredData = getFilteredAndSortedData();
-  const totalRecords = filteredData.length;
-  const totalPages = Math.ceil(totalRecords / pageSize);
-  const paginatedData = filteredData.slice(
-    (currentPage - 1) * pageSize,
-    currentPage * pageSize
-  );
-
-  const handleFiltersChange = (newFilters) => {
-    setFilters(newFilters);
-    setCurrentPage(1);
-  };
-
-  const handleSort = (key) => {
-    setSortConfig(prevConfig => ({
-      key,
-      direction: prevConfig.key === key && prevConfig.direction === 'asc' ? 'desc' : 'asc'
-    }));
-  };
-
-  const handleSelectCall = (callId) => {
-    setSelectedCalls(prev => 
-      prev.includes(callId) 
-        ? prev.filter(id => id !== callId)
-        : [...prev, callId]
-    );
-  };
-
-  const handleSelectAll = () => {
-    if (selectedCalls.length === paginatedData.length) {
-      setSelectedCalls([]);
-    } else {
-      setSelectedCalls(paginatedData.map(call => call.id));
-    }
-  };
-
-  const handlePlayRecording = (callData) => {
-    setAudioModalData(callData);
-    setIsAudioModalOpen(true);
-  };
-
-  const handleBulkAction = (action) => {
-    console.log(`Bulk action: ${action} for calls:`, selectedCalls);
-    // Implement bulk actions here
-  };
-
-  const handleExportCSV = () => {
-    console.log('Exporting CSV with filters:', filters);
-    // Implement CSV export here
-  };
-
-  const handlePageChange = (page) => {
-    setCurrentPage(page);
-    setSelectedCalls([]);
-  };
-
-  const handlePageSizeChange = (newPageSize) => {
-    setPageSize(newPageSize);
-    setCurrentPage(1);
-    setSelectedCalls([]);
-  };
-
-  // Reset page when filters change
   useEffect(() => {
-    setCurrentPage(1);
-    setSelectedCalls([]);
-  }, [filters]);
+    loadSessions();
+  }, []);
+
+  async function openTranscript(voiceSessionId) {
+    setTranscriptLoading(true);
+    setError(null);
+    try {
+      const data = await teleCoreApi.getTranscript(voiceSessionId);
+      setSelectedTranscript(data);
+    } catch (err) {
+      setError(err.message || 'Failed to load transcript.');
+    } finally {
+      setTranscriptLoading(false);
+    }
+  }
 
   return (
     <div className="min-h-screen bg-background">
-      <Header />
       <Sidebar />
-      
-      <main className="lg:ml-64">
-        <div className="p-6">
-          {/* Page Header */}
-          <div className="mb-8">
-            <h1 className="text-3xl font-bold text-foreground mb-2">Call History</h1>
-            <p className="text-muted-foreground">
-              Track and analyze all your calling activities with detailed insights and reporting.
-            </p>
+      <main className="lg:ml-64 p-4 sm:p-6 pt-16 lg:pt-6 space-y-6">
+        <div>
+          <h1 className="text-2xl font-bold text-foreground">Call History &amp; Transcripts</h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            Tenant-isolated call outcomes and per-session transcripts. Call recordings are disabled by default.
+          </p>
+        </div>
+
+        {error && (
+          <div role="alert" className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+            <AlertCircle className="w-4 h-4 flex-shrink-0" />
+            <span>{error}</span>
           </div>
+        )}
 
-          {/* Statistics */}
-          <CallHistoryStats stats={mockStats} />
-
-          {/* Filters */}
-          <CallHistoryFilters
-            onFiltersChange={handleFiltersChange}
-            onExportCSV={handleExportCSV}
-            totalRecords={totalRecords}
-          />
-
-          {/* Call History Table */}
-          <CallHistoryTable
-            callHistory={paginatedData}
-            onPlayRecording={handlePlayRecording}
-            onBulkAction={handleBulkAction}
-            selectedCalls={selectedCalls}
-            onSelectCall={handleSelectCall}
-            onSelectAll={handleSelectAll}
-            sortConfig={sortConfig}
-            onSort={handleSort}
-          />
-
-          {/* Pagination */}
-          {totalRecords > 0 && (
-            <div className="mt-6">
-              <CallHistoryPagination
-                currentPage={currentPage}
-                totalPages={totalPages}
-                totalRecords={totalRecords}
-                pageSize={pageSize}
-                onPageChange={handlePageChange}
-                onPageSizeChange={handlePageSizeChange}
-              />
+        <div className="bg-card border border-border rounded-xl p-5">
+          {loading ? (
+            <div className="py-10 text-center text-muted-foreground">
+              <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2" />
+              Loading call history...
+            </div>
+          ) : sessions.length === 0 ? (
+            <div className="py-10 text-center text-muted-foreground">
+              <Clock className="w-10 h-10 mx-auto mb-3 opacity-50" />
+              <p>No calls or voice sessions recorded yet.</p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm text-left">
+                <thead>
+                  <tr className="border-b border-border text-xs text-muted-foreground">
+                    <th className="py-2 pr-4">Session ID</th>
+                    <th className="py-2 pr-4">Direction</th>
+                    <th className="py-2 pr-4">To</th>
+                    <th className="py-2 pr-4">Status</th>
+                    <th className="py-2 pr-4">Outcome</th>
+                    <th className="py-2 pr-4">Duration</th>
+                    <th className="py-2 pr-4">Recording</th>
+                    <th className="py-2">Transcript</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sessions.map((s) => (
+                    <tr key={s.voiceSessionId} className="border-b border-border last:border-0">
+                      <td className="py-2.5 pr-4 font-mono text-xs">{s.voiceSessionId.slice(0, 14)}...</td>
+                      <td className="py-2.5 pr-4">{s.direction}{s.isTestCall ? ' (test)' : ''}</td>
+                      <td className="py-2.5 pr-4">{s.toNumber || 'Browser WS'}</td>
+                      <td className="py-2.5 pr-4">{s.callStatus}</td>
+                      <td className="py-2.5 pr-4">{s.outcome || '-'}</td>
+                      <td className="py-2.5 pr-4">{s.durationSeconds}s</td>
+                      <td className="py-2.5 pr-4">
+                        <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                          <Lock className="w-3 h-3" /> Disabled
+                        </span>
+                      </td>
+                      <td className="py-2.5">
+                        <button
+                          type="button"
+                          onClick={() => openTranscript(s.voiceSessionId)}
+                          className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                        >
+                          <FileText className="w-3.5 h-3.5" /> View
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           )}
         </div>
+
+        {/* Transcript Modal */}
+        {(selectedTranscript || transcriptLoading) && (
+          <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+            <div className="bg-card border border-border rounded-xl max-w-2xl w-full p-6 space-y-4 max-h-[85vh] flex flex-col">
+              <div className="flex items-center justify-between">
+                <h2 className="font-semibold text-foreground">
+                  Session Transcript {selectedTranscript ? `(${selectedTranscript.voiceSessionId.slice(0, 12)}...)` : ''}
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setSelectedTranscript(null)}
+                  className="p-1.5 rounded-md hover:bg-muted text-muted-foreground"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              {transcriptLoading ? (
+                <div className="py-8 text-center text-muted-foreground">Loading transcript...</div>
+              ) : (
+                <div className="overflow-y-auto space-y-2.5">
+                  {(selectedTranscript?.turns || []).length === 0 ? (
+                    <p className="text-sm text-muted-foreground">No transcript turns recorded for this session.</p>
+                  ) : (
+                    selectedTranscript.turns.map((turn) => (
+                      <div key={turn.turnId} className="p-3 rounded-lg bg-muted/40 text-sm">
+                        <div className="text-xs font-semibold uppercase text-muted-foreground mb-1">
+                          #{turn.sequence} &bull; {turn.role} {turn.intent ? `• ${turn.intent}` : ''}
+                        </div>
+                        <div className="text-foreground">{turn.text}</div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </main>
-
-      {/* Audio Player Modal */}
-      <AudioPlayerModal
-        isOpen={isAudioModalOpen}
-        onClose={() => setIsAudioModalOpen(false)}
-        callData={audioModalData}
-      />
-
-      <FloatingCTA />
     </div>
   );
 };

@@ -1,0 +1,107 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+// Minimal browser storage + import.meta.env polyfill for Node test runner
+const sessionMap = new Map();
+const localMap = new Map();
+
+globalThis.sessionStorage = {
+  getItem: (k) => (sessionMap.has(k) ? sessionMap.get(k) : null),
+  setItem: (k, v) => sessionMap.set(k, String(v)),
+  removeItem: (k) => sessionMap.delete(k),
+  clear: () => sessionMap.clear(),
+};
+globalThis.localStorage = {
+  getItem: (k) => (localMap.has(k) ? localMap.get(k) : null),
+  setItem: (k, v) => localMap.set(k, String(v)),
+  removeItem: (k) => localMap.delete(k),
+  clear: () => localMap.clear(),
+};
+
+const {
+  generatePkcePair,
+  handleOidcCallback,
+  getSession,
+  clearSession,
+  saveSession,
+} = await import('../src/lib/auth.js');
+
+const { teleCoreApi, ApiError } = await import('../src/lib/api.js');
+
+test.beforeEach(() => {
+  sessionMap.clear();
+  localMap.clear();
+});
+
+test('generatePkcePair produces valid S256 code_verifier and code_challenge', async () => {
+  const { codeVerifier, codeChallenge } = await generatePkcePair();
+  assert.ok(codeVerifier.length >= 43);
+  assert.ok(codeChallenge.length >= 43);
+  assert.notEqual(codeVerifier, codeChallenge);
+});
+
+test('handleOidcCallback rejects state mismatch and stores valid token session', async () => {
+  sessionStorage.setItem(
+    'telecore_pkce_state',
+    JSON.stringify({ codeVerifier: 'verifier_123', state: 'expected_state', nonce: 'n1' }),
+  );
+
+  await assert.rejects(
+    () => handleOidcCallback(new URLSearchParams({ code: 'abc', state: 'wrong_state' })),
+    /state mismatch/i,
+  );
+
+  sessionStorage.setItem(
+    'telecore_pkce_state',
+    JSON.stringify({ codeVerifier: 'verifier_123', state: 'expected_state', nonce: 'n1' }),
+  );
+
+  const session = await handleOidcCallback(
+    new URLSearchParams({ code: 'auth_code_1', state: 'expected_state' }),
+    async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ access_token: 'at_jwt_123', expires_in: 600 }),
+    }),
+  );
+
+  assert.equal(session.accessToken, 'at_jwt_123');
+  assert.equal(getSession().accessToken, 'at_jwt_123');
+  clearSession();
+  assert.equal(getSession(), null);
+});
+
+test('teleCoreApi sends Authorization header and clears session on 401', async () => {
+  saveSession({ accessToken: 'valid_token', expiresAt: Date.now() + 60000 });
+  let capturedAuth;
+
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (_url, init) => {
+    capturedAuth = init.headers.Authorization;
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ metrics: { totalCalls: 3 } }),
+    };
+  };
+
+  try {
+    const summary = await teleCoreApi.getDashboardSummary();
+    assert.equal(capturedAuth, 'Bearer valid_token');
+    assert.equal(summary.metrics.totalCalls, 3);
+
+    globalThis.fetch = async () => ({
+      ok: false,
+      status: 401,
+      json: async () => ({ code: 'unauthorized', message: 'Expired token' }),
+    });
+
+    await assert.rejects(
+      () => teleCoreApi.listAgents(),
+      (err) => err instanceof ApiError && err.status === 401,
+    );
+    assert.equal(getSession(), null);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

@@ -1,124 +1,86 @@
-import React, { useState, useEffect } from 'react';
-import { Helmet } from 'react-helmet';
-import Header from '../../components/ui/Header';
+import React, { useEffect, useState } from 'react';
+import { User, LogOut, ShieldCheck, Loader2, AlertCircle } from 'lucide-react';
 import Sidebar from '../../components/ui/Sidebar';
-import ProfileHeader from './components/ProfileHeader';
-import AccountSettings from './components/AccountSettings';
-import TokenManagement from './components/TokenManagement';
-import SessionManagement from './components/SessionManagement';
-import SecuritySettings from './components/SecuritySettings';
-import AccountDeletion from './components/AccountDeletion';
+import Button from '../../components/ui/Button';
+import { teleCoreApi } from '../../lib/api';
+import { logout } from '../../lib/auth';
 
 const UserProfile = () => {
-  const [activeTab, setActiveTab] = useState('profile');
-  const [user, setUser] = useState(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [me, setMe] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
-    // Load user data from localStorage
-    const userData = localStorage.getItem('user_data');
-    if (userData) {
-      setUser(JSON.parse(userData));
-    }
-    setIsLoading(false);
+    let active = true;
+    (async () => {
+      try {
+        const data = await teleCoreApi.getMe();
+        if (active) setMe(data);
+      } catch (err) {
+        if (active) setError(err.message || 'Failed to load account session.');
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const tabs = [
-    { id: 'profile', label: 'Profile Information', icon: 'User' },
-    { id: 'account', label: 'Account Settings', icon: 'Settings' },
-    { id: 'tokens', label: 'JWT Token Management', icon: 'Key' },
-    { id: 'sessions', label: 'Session Management', icon: 'Monitor' },
-    { id: 'security', label: 'Security', icon: 'Shield' },
-    { id: 'danger', label: 'Account Deletion', icon: 'Trash2' }
-  ];
-
-  const renderTabContent = () => {
-    switch (activeTab) {
-      case 'profile':
-        return <ProfileHeader user={user} onUserUpdate={setUser} />;
-      case 'account':
-        return <AccountSettings user={user} onUserUpdate={setUser} />;
-      case 'tokens':
-        return <TokenManagement />;
-      case 'sessions':
-        return <SessionManagement />;
-      case 'security':
-        return <SecuritySettings />;
-      case 'danger':
-        return <AccountDeletion />;
-      default:
-        return <ProfileHeader user={user} onUserUpdate={setUser} />;
-    }
-  };
-
-  if (isLoading) {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
-          <p className="text-muted-foreground">Loading profile...</p>
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <>
-      <Helmet>
-        <title>User Profile - AI TeleCaller Pro</title>
-        <meta name="description" content="Manage your account settings and profile information" />
-      </Helmet>
+    <div className="min-h-screen bg-background">
+      <Sidebar />
+      <main className="lg:ml-64 p-4 sm:p-6 pt-16 lg:pt-6 space-y-6">
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-2xl font-bold text-foreground">Account &amp; Session</h1>
+            <p className="text-sm text-muted-foreground mt-1">
+              Centralized identity &amp; tenant context from Solutioneers Auth Service.
+            </p>
+          </div>
+          <Button variant="outline" onClick={logout} className="gap-2">
+            <LogOut className="w-4 h-4" />
+            <span>Sign Out</span>
+          </Button>
+        </div>
 
-      <div className="min-h-screen bg-background">
-        <Header />
-        <Sidebar />
-        
-        <div className="lg:ml-64 pt-16">
-          <div className="p-6 max-w-6xl mx-auto">
-            {/* Page Header */}
-            <div className="mb-8">
-              <h1 className="text-3xl font-semibold text-foreground mb-2">
-                User Profile
-              </h1>
-              <p className="text-muted-foreground">
-                Manage your account settings and security preferences
-              </p>
+        {error && (
+          <div role="alert" className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+            <AlertCircle className="w-4 h-4 flex-shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        {loading ? (
+          <div className="bg-card border border-border rounded-xl p-10 text-center text-muted-foreground">
+            <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2" />
+            Loading identity...
+          </div>
+        ) : me ? (
+          <div className="bg-card border border-border rounded-xl p-6 max-w-2xl space-y-4">
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-full bg-primary/10 text-primary flex items-center justify-center">
+                <User className="w-6 h-6" />
+              </div>
+              <div>
+                <div className="font-semibold text-foreground">{me.email || me.userId}</div>
+                <div className="text-xs text-muted-foreground">Application: {me.appId} &bull; Tenant: {me.orgId || 'Personal / Default'}</div>
+              </div>
             </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-              {/* Navigation Tabs */}
-              <div className="lg:col-span-1">
-                <div className="bg-card border border-border rounded-lg p-4">
-                  <nav className="space-y-2">
-                    {tabs.map((tab) => (
-                      <button
-                        key={tab.id}
-                        onClick={() => setActiveTab(tab.id)}
-                        className={`w-full flex items-center space-x-3 px-3 py-2 text-sm font-medium rounded-md transition-colors ${
-                          activeTab === tab.id
-                            ? 'bg-primary text-primary-foreground'
-                            : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-                        }`}
-                      >
-                        <i className={`lucide-${tab.icon} w-4 h-4`}></i>
-                        <span className="hidden sm:block">{tab.label}</span>
-                      </button>
-                    ))}
-                  </nav>
-                </div>
+            <div className="border-t border-border pt-4 space-y-2 text-sm">
+              <div className="flex items-center gap-2 text-foreground font-medium">
+                <ShieldCheck className="w-4 h-4 text-primary" />
+                <span>Verified Claims</span>
               </div>
-
-              {/* Content Area */}
-              <div className="lg:col-span-3">
-                <div className="bg-card border border-border rounded-lg">
-                  {renderTabContent()}
-                </div>
-              </div>
+              <div>User ID: <code className="text-xs">{me.userId}</code></div>
+              <div>Client ID: <code className="text-xs">{me.clientId}</code></div>
+              <div>Roles: <code className="text-xs">{(me.roles || []).join(', ') || 'none'}</code></div>
+              <div>Permissions: <code className="text-xs">{(me.permissions || []).join(', ') || 'none'}</code></div>
             </div>
           </div>
-        </div>
-      </div>
-    </>
+        ) : null}
+      </main>
+    </div>
   );
 };
 

@@ -58,7 +58,8 @@
   "scripts": {
     "start": "vite",
     "build": "vite build --sourcemap",
-    "serve": "vite preview"
+    "serve": "vite preview",
+    "test": "node --test \"test/*.test.mjs\""
   },
   "eslintConfig": {
     "extends": [
