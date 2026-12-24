@@ -127,7 +127,7 @@ const COMPLIANCE_CARDS = [
     description:
       'Protected by Secureflow by Solutioneers (OIDC PKCE + RS256 JWKS). Every agent, contact, call session, and transcript is strictly scoped to your organization and owner—no cross-tenant leakage.',
     highlight: 'RS256 • JWKS • Zero Local Passwords',
-    accentBg: 'bg-[#061c1a] text-white',
+    accentBg: 'bg-[#0f4641] text-white',
     pillBg: 'bg-[#5ce1e6] text-[#061c1a]',
   },
   {
@@ -234,8 +234,7 @@ const LandingPage = () => {
                 AI Voice Agents for Lead Qualification, Reminders &amp; Follow-ups
               </h1>
               <p className="mt-5 text-base sm:text-lg text-muted-foreground leading-relaxed">
-                Configure your voice agent, manage consented contacts, initiate permitted test or
-                outbound calls, and inspect full turn-by-turn transcripts—secured by Secureflow by Solutioneers.
+                Set up your voice agent, manage opted-in contacts, launch compliant outbound calls, and review turn-by-turn transcripts, all protected by Secureflow
               </p>
 
               <div className="mt-8 flex flex-wrap items-center gap-4">
@@ -486,7 +485,7 @@ const LandingPage = () => {
         </main>
 
         <footer className="border-t border-border py-6 px-4 sm:px-6 text-center text-xs text-muted-foreground flex flex-col sm:flex-row items-center justify-center gap-3">
-          <span>TeleAI by Solutioneers Infotech Pvt. Ltd. &bull; Secured by Secureflow by Solutioneers</span>
+          <span>TeleAI by Solutioneers Infotech Pvt. Ltd. &bull; Secured by Secureflow</span>
           <span className="flex items-center gap-4">
             <Link to="/privacy" className="hover:text-foreground underline">Privacy Policy</Link>
             <Link to="/terms" className="hover:text-foreground underline">Terms of Service</Link>
