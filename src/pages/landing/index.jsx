@@ -285,8 +285,8 @@ const LandingPage = () => {
 
           {/* Animated 5-Step Guided Workflow */}
           <section id="workflow" className="border-t border-border py-16 sm:py-20">
-            <div className="max-w-6xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-              <div className="lg:col-span-6">
+            <div className="max-w-6xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 items-stretch">
+              <div className="lg:col-span-6 flex flex-col justify-between">
                 <h2 className="text-2xl sm:text-3xl font-bold text-foreground">Simple 5-Step Guided Workflow</h2>
                 <p className="text-muted-foreground mt-2">
                   Go from setup to your first verified test call in minutes.
@@ -331,13 +331,13 @@ const LandingPage = () => {
               </div>
 
               {/* Animated Step Preview Stage */}
-              <div className="lg:col-span-6">
-                <div className="relative rounded-2xl bg-[#061c1a] p-6 sm:p-8 shadow-xl border border-[#559e9d]/30 overflow-hidden min-h-[320px] flex flex-col justify-between">
+              <div className="lg:col-span-6 flex">
+                <div className="relative w-full h-full rounded-2xl bg-gradient-to-br from-[#dff3f2] via-[#e8f7f7] to-[#cbe8e8] p-6 sm:p-8 shadow-md border border-[#9fd0ce] overflow-hidden min-h-[380px] flex flex-col justify-between">
                   {/* Subtle Cyan Glow */}
-                  <div className="pointer-events-none absolute -top-20 -right-20 w-56 h-56 rounded-full bg-[#5ce1e6]/15 blur-3xl" />
+                  <div className="pointer-events-none absolute -top-20 -right-20 w-56 h-56 rounded-full bg-[#5ce1e6]/25 blur-3xl" />
 
                   <div className="flex items-center justify-between relative z-10">
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#5ce1e6] text-[#061c1a] text-xs font-semibold">
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0b6e6c] text-white text-xs font-semibold">
                       Step {activeStep + 1} of 5 &bull; {currentStep.badge}
                     </span>
                     <div className="flex items-center gap-1.5">
@@ -348,22 +348,22 @@ const LandingPage = () => {
                           aria-label={`Show step ${idx + 1}`}
                           onClick={() => setActiveStep(idx)}
                           className={`h-1.5 rounded-full transition-all duration-300 ${
-                            idx === activeStep ? 'w-6 bg-[#5ce1e6]' : 'w-1.5 bg-white/25 hover:bg-white/50'
+                            idx === activeStep ? 'w-6 bg-[#0b6e6c]' : 'w-1.5 bg-[#0b6e6c]/25 hover:bg-[#0b6e6c]/50'
                           }`}
                         />
                       ))}
                     </div>
                   </div>
 
-                  <div className="relative z-10 my-6">
+                  <div className="relative z-10 my-auto pt-6">
                     <AnimatePresence mode="wait">
                       <motion.div
                         key={activeStep}
-                        initial={{ opacity: 0, y: 16, scale: 0.98 }}
-                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                        exit={{ opacity: 0, y: -12, scale: 0.98 }}
-                        transition={{ duration: 0.35, ease: 'easeOut' }}
-                        className="rounded-xl bg-white text-[#061c1a] p-5 shadow-lg space-y-4"
+                        initial={{ opacity: 0, y: 12 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -12 }}
+                        transition={{ duration: 0.3, ease: 'easeOut' }}
+                        className="rounded-xl bg-white text-[#061c1a] p-5 sm:p-6 shadow-sm border border-[#cbe3e2] min-h-[250px] flex flex-col justify-between gap-4"
                       >
                         <div className="flex items-center gap-3">
                           <div className="w-10 h-10 rounded-lg bg-[#e3f2f2] text-[#0b6e6c] flex items-center justify-center flex-shrink-0">
@@ -375,36 +375,36 @@ const LandingPage = () => {
                           </div>
                         </div>
 
-                        <div className="space-y-2">
+                        <div className="space-y-2.5 flex-1 flex flex-col justify-center">
                           {currentStep.preview.rows.map((row) => (
                             <div
                               key={row.label}
-                              className="flex items-center justify-between gap-3 rounded-lg bg-[#f3fafa] border border-[#cbe3e2] px-3 py-2 text-xs"
+                              className="flex items-center justify-between gap-3 rounded-lg bg-[#f3fafa] border border-[#cbe3e2] px-3 py-2.5 text-xs"
                             >
                               <span className="font-medium text-[#436564]">{row.label}</span>
                               <span className="text-right font-medium text-[#061c1a] truncate">{row.value}</span>
                             </div>
                           ))}
-                        </div>
 
-                        {currentStep.preview.waveform && (
-                          <div className="flex items-center justify-center gap-1.5 py-2">
-                            {[12, 24, 18, 30, 14, 26, 20, 10, 22].map((h, i) => (
-                              <motion.span
-                                key={i}
-                                animate={{ scaleY: [0.4, 1, 0.5] }}
-                                transition={{
-                                  repeat: Infinity,
-                                  duration: 0.9,
-                                  delay: i * 0.08,
-                                  ease: 'easeInOut',
-                                }}
-                                style={{ height: `${h}px` }}
-                                className="w-1.5 rounded-full bg-[#0b6e6c] origin-center"
-                              />
-                            ))}
-                          </div>
-                        )}
+                          {currentStep.preview.waveform && (
+                            <div className="flex items-center justify-center gap-1.5 pt-2">
+                              {[12, 24, 18, 30, 14, 26, 20, 10, 22].map((h, i) => (
+                                <motion.span
+                                  key={i}
+                                  animate={{ scaleY: [0.4, 1, 0.5] }}
+                                  transition={{
+                                    repeat: Infinity,
+                                    duration: 0.9,
+                                    delay: i * 0.08,
+                                    ease: 'easeInOut',
+                                  }}
+                                  style={{ height: `${h}px` }}
+                                  className="w-1.5 rounded-full bg-[#0b6e6c] origin-center"
+                                />
+                              ))}
+                            </div>
+                          )}
+                        </div>
 
                         <div className="flex items-center gap-2 text-xs font-semibold text-[#0b6e6c]">
                           <CheckCircle2 className="w-4 h-4" />
@@ -412,17 +412,6 @@ const LandingPage = () => {
                         </div>
                       </motion.div>
                     </AnimatePresence>
-                  </div>
-
-                  {/* Animated Progress Bar */}
-                  <div className="relative z-10 h-1 w-full bg-white/15 rounded-full overflow-hidden">
-                    <motion.div
-                      key={`bar-${activeStep}`}
-                      initial={{ width: '0%' }}
-                      animate={{ width: '100%' }}
-                      transition={{ duration: 3.4, ease: 'linear' }}
-                      className="h-full bg-[#5ce1e6]"
-                    />
                   </div>
                 </div>
               </div>
