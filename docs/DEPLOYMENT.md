@@ -22,8 +22,9 @@ Register `tele-core-web` in Solutioneers Auth Service (`https://auth.solutioneer
 - **Application slug:** `tele-core`
 - **Client ID:** `tele-core-web` (`token_endpoint_auth_method: none`, PKCE `S256` required)
 - **Grant types:** `authorization_code`, `refresh_token`
-- **Redirect URIs:** `https://<frontend-domain>/auth/callback`, `http://localhost:5173/auth/callback`
-- **Post-logout Redirect URIs:** `https://<frontend-domain>/login`, `http://localhost:5173/login`
+- **Redirect URIs:** `https://teleai.solutioneers.in/auth/callback`, `http://localhost:5173/auth/callback`
+- **Post-logout Redirect URIs:** `https://teleai.solutioneers.in/login`, `http://localhost:5173/login`
+- **Allowed Origins:** `https://teleai.solutioneers.in`, `http://localhost:5173`
 - **Allowed Audience / Resource:** `https://api.tele-core.solutioneers.internal`
 - **User Permissions:** `telecore:calls.read`, `telecore:calls.write`
 
@@ -33,4 +34,4 @@ Register `tele-core-web` in Solutioneers Auth Service (`https://auth.solutioneer
 
 - Build output directory: `build/` (`npm run build`).
 - [vercel.json](../vercel.json) rewrites all routes (`/(.*)`) to `/index.html` so `/auth/callback`, `/dashboard`, `/agents`, `/privacy`, and `/terms` resolve cleanly on direct navigation.
-- Ensure `https://<frontend-domain>` is added to the backend `CORS_ALLOWED_ORIGINS` exact origin list.
+- Ensure `https://teleai.solutioneers.in` is added to the backend `CORS_ALLOWED_ORIGINS` exact origin list.
