@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" width="500" height="500">
+  <defs>
+    <clipPath id="badge-clip">
+      <circle cx="250" cy="250" r="218" />
+    </clipPath>
+  </defs>
+
+  <!-- Outer Cyan Ring & Dark Rim -->
+  <circle cx="250" cy="250" r="236" fill="#5ce1e6" />
+  <circle cx="250" cy="250" r="222" fill="#061c1a" />
+
+  <!-- Badge Interior (Clipped to inner circle) -->
+  <g clip-path="url(#badge-clip)">
+    <!-- Teal Background Fill -->
+    <circle cx="250" cy="250" r="218" fill="#559e9d" />
+
+    <!-- Dark Outlines / Drop Shadow Layer for Robot -->
+    <g fill="#061c1a" stroke="#061c1a" stroke-width="16" stroke-linejoin="round" stroke-linecap="round">
+      <!-- Antennas -->
+      <path d="M 134 170 L 134 92 L 154 106 L 154 170 Z" />
+      <path d="M 366 170 L 366 92 L 346 106 L 346 170 Z" />
+      <!-- Ear Cups -->
+      <rect x="108" y="164" width="32" height="58" rx="16" />
+      <rect x="360" y="164" width="32" height="58" rx="16" />
+      <!-- Head -->
+      <ellipse cx="250" cy="196" rx="124" ry="102" />
+      <!-- Left Arm -->
+      <path d="M 178 282 C 132 292 104 326 112 344 C 120 360 156 346 184 334 Z" />
+      <!-- Right Waving Arm -->
+      <path d="M 322 276 C 354 242 396 232 408 248 C 420 264 388 312 332 332 Z" />
+      <!-- Torso -->
+      <path d="M 172 288 C 172 372 204 426 250 426 C 296 426 328 372 328 288 Z" />
+    </g>
+
+    <!-- White Robot Body & Head -->
+    <g fill="#ffffff">
+      <!-- Left Antenna -->
+      <path d="M 134 172 L 134 92 L 154 106 L 154 172 Z" />
+      <!-- Right Antenna -->
+      <path d="M 366 172 L 366 92 L 346 106 L 346 172 Z" />
+      <!-- Head -->
+      <ellipse cx="250" cy="196" rx="124" ry="102" />
+      <!-- Left Arm -->
+      <path d="M 178 282 C 132 292 104 326 112 344 C 120 360 156 346 184 334 Z" />
+      <!-- Right Waving Arm -->
+      <path d="M 322 276 C 354 242 396 232 408 248 C 420 264 388 312 332 332 Z" />
+      <!-- Torso -->
+      <path d="M 172 288 C 172 372 204 426 250 426 C 296 426 328 372 328 288 Z" />
+    </g>
+
+    <!-- Neck Collar -->
+    <path d="M 196 296 Q 250 314 304 296" fill="none" stroke="#061c1a" stroke-width="16" stroke-linecap="round" />
+    <path d="M 196 292 Q 250 310 304 292" fill="none" stroke="#5ce1e6" stroke-width="11" stroke-linecap="round" />
+
+    <!-- Chest Pocket / Badge -->
+    <path d="M 218 338 L 282 338 L 282 356 C 282 374 268 384 250 384 C 232 384 218 374 218 356 Z" fill="#061c1a" transform="translate(2, 4)" />
+    <path d="M 218 336 L 282 336 L 282 354 C 282 372 268 382 250 382 C 232 382 218 372 218 354 Z" fill="#5ce1e6" />
+
+    <!-- Face Visor -->
+    <rect x="160" y="138" width="180" height="114" rx="57" fill="#061c1a" />
+
+    <!-- Left Eye (Cyan Pill) -->
+    <rect x="202" y="172" width="16" height="32" rx="8" fill="#5ce1e6" />
+
+    <!-- Right Eye (Wink '<') -->
+    <path d="M 304 174 L 282 188 L 304 202" fill="none" stroke="#5ce1e6" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" />
+
+    <!-- Smiling Mouth -->
+    <path d="M 232 204 L 268 204 C 268 220 260 228 250 228 C 240 228 232 220 232 204 Z" fill="#ffffff" />
+
+    <!-- Headset Boom & Mic -->
+    <path d="M 374 196 C 374 224 352 232 326 232" fill="none" stroke="#5ce1e6" stroke-width="6" stroke-linecap="round" />
+    <rect x="300" y="225" width="32" height="14" rx="7" fill="#5ce1e6" />
+  </g>
+</svg>

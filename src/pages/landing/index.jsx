@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet';
-import { Phone, ShieldCheck, FileText, ArrowRight, CheckCircle2, Calendar, Users, Sparkles } from 'lucide-react';
+import { ShieldCheck, FileText, ArrowRight, CheckCircle2, Calendar, Users, Sparkles } from 'lucide-react';
 import Button from '../../components/ui/Button';
 
 const USE_CASES = [
@@ -48,9 +48,7 @@ const LandingPage = () => {
         <header className="border-b border-border bg-card/80 backdrop-blur sticky top-0 z-30">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
             <Link to="/" className="flex items-center gap-2.5 font-semibold text-lg">
-              <span className="flex items-center justify-center w-9 h-9 rounded-lg bg-primary text-primary-foreground">
-                <Phone className="w-5 h-5" />
-              </span>
+              <img src="/logo.svg" alt="Tele AI" className="w-9 h-9 rounded-full" />
               <span>Tele-Core</span>
             </Link>
 
