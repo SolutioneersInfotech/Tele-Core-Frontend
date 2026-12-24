@@ -36,7 +36,7 @@ const LandingPage = () => {
   return (
     <>
       <Helmet>
-        <title>Tele-Core — AI Voice Agent SaaS for Outbound Calls</title>
+        <title>TeleAI — AI Voice Agent SaaS for Outbound Calls</title>
         <meta
           name="description"
           content="Tenant-isolated AI voice-agent SaaS for outbound lead qualification, appointment reminders, and customer follow-ups."
@@ -48,8 +48,8 @@ const LandingPage = () => {
         <header className="border-b border-border bg-card/80 backdrop-blur sticky top-0 z-30">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
             <Link to="/" className="flex items-center gap-2.5 font-semibold text-lg">
-              <img src="/logo.svg" alt="Tele AI" className="w-9 h-9 rounded-full" />
-              <span>Tele-Core</span>
+              <img src="/logo.svg" alt="TeleAI" className="w-9 h-9 rounded-full" />
+              <span>TeleAI</span>
             </Link>
 
             <nav className="flex items-center gap-3">
@@ -87,14 +87,13 @@ const LandingPage = () => {
               </h1>
               <p className="mt-5 text-base sm:text-lg text-muted-foreground leading-relaxed">
                 Configure your voice agent, manage consented contacts, initiate permitted test or
-                outbound calls, and inspect full turn-by-turn transcripts—secured by Solutioneers
-                Auth Service.
+                outbound calls, and inspect full turn-by-turn transcripts—secured by Secureflow by Solutioneers.
               </p>
 
               <div className="mt-8 flex flex-wrap items-center gap-4">
                 <Link to="/login">
                   <Button variant="default" size="lg" className="gap-2">
-                    <span>Sign In with Solutioneers ID</span>
+                    <span>Sign In with Secureflow</span>
                     <ArrowRight className="w-4 h-4" />
                   </Button>
                 </Link>
@@ -182,7 +181,7 @@ const LandingPage = () => {
         </main>
 
         <footer className="border-t border-border py-6 px-4 sm:px-6 text-center text-xs text-muted-foreground flex flex-col sm:flex-row items-center justify-center gap-3">
-          <span>Tele-Core by Solutioneers Infotech Pvt. Ltd. &bull; Secured by Solutioneers Auth Service</span>
+          <span>TeleAI by Solutioneers Infotech Pvt. Ltd. &bull; Secured by Secureflow by Solutioneers</span>
           <span className="flex items-center gap-4">
             <Link to="/privacy" className="hover:text-foreground underline">Privacy Policy</Link>
             <Link to="/terms" className="hover:text-foreground underline">Terms of Service</Link>

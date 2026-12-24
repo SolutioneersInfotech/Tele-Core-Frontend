@@ -80,8 +80,8 @@ const Sidebar = () => {
               onClick={() => handleNavigation('/dashboard')}
               className="flex items-center gap-2 font-semibold text-foreground"
             >
-              <img src="/logo.svg" alt="Tele AI" className="w-8 h-8 rounded-full" />
-              <span>Tele-Core</span>
+              <img src="/logo.svg" alt="TeleAI" className="w-8 h-8 rounded-full" />
+              <span>TeleAI</span>
             </button>
           )}
           <button

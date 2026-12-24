@@ -35,7 +35,7 @@ const UserProfile = () => {
           <div>
             <h1 className="text-2xl font-bold text-foreground">Account &amp; Session</h1>
             <p className="text-sm text-muted-foreground mt-1">
-              Centralized identity &amp; tenant context from Solutioneers Auth Service.
+              Centralized identity &amp; tenant context from Secureflow by Solutioneers.
             </p>
           </div>
           <Button variant="outline" onClick={logout} className="gap-2">

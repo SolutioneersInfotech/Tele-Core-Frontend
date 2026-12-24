@@ -37,19 +37,19 @@ const Login = () => {
   return (
     <>
       <Helmet>
-        <title>Sign In — Tele-Core</title>
-        <meta name="description" content="Sign in to Tele-Core using Solutioneers Auth Service (OIDC PKCE)." />
+        <title>Sign In — TeleAI</title>
+        <meta name="description" content="Sign in to TeleAI using Secureflow by Solutioneers (OIDC PKCE)." />
       </Helmet>
 
       <div className="min-h-screen bg-background flex items-center justify-center p-4">
         <div className="w-full max-w-md space-y-6">
           <div className="text-center">
             <Link to="/" className="inline-flex items-center justify-center mb-4">
-              <img src="/logo.svg" alt="Tele AI" className="w-16 h-16 rounded-full" />
+              <img src="/logo.svg" alt="TeleAI" className="w-16 h-16 rounded-full" />
             </Link>
-            <h1 className="text-2xl font-semibold text-foreground">Sign in to Tele-Core</h1>
+            <h1 className="text-2xl font-semibold text-foreground">Sign in to TeleAI</h1>
             <p className="text-sm text-muted-foreground mt-1">
-              Centralized authentication via Solutioneers Auth Service
+              Centralized authentication via Secureflow by Solutioneers
             </p>
           </div>
 
@@ -85,7 +85,7 @@ const Login = () => {
                 </>
               ) : (
                 <>
-                  <span>Continue with Solutioneers ID</span>
+                  <span>Continue with Secureflow by Solutioneers</span>
                   <ArrowRight className="w-4 h-4" />
                 </>
               )}
@@ -93,7 +93,7 @@ const Login = () => {
 
             <div className="text-center text-xs text-muted-foreground">
               <Link to="/" className="hover:text-foreground underline">
-                Back to Tele-Core overview
+                Back to TeleAI overview
               </Link>
             </div>
           </div>

@@ -160,7 +160,7 @@ test('Landing page, legal navigation, and protected route redirect', async ({ pa
 
   await page.goto('/dashboard');
   await expect(page).toHaveURL(/\/login/);
-  await expect(page.getByRole('button', { name: /Continue with Solutioneers ID/i })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Continue with Secureflow by Solutioneers/i })).toBeVisible();
 });
 
 test('OIDC callback, agent/contact CRUD, guided test call, transcript viewing, and API error handling', async ({ page }) => {
