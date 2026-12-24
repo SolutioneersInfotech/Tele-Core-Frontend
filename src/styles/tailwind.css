@@ -6,45 +6,45 @@
 
 @layer base {
   :root {
-    /* Core Colors */
-    --color-background: #F8FAFC; /* slate-50 */
-    --color-foreground: #1F2937; /* gray-800 */
-    --color-border: #E5E7EB; /* gray-200 */
-    --color-input: #FFFFFF; /* white */
-    --color-ring: #1E40AF; /* blue-800 */
-    
+    /* Core Colors — aligned with Tele AI logo (#061c1a, #559e9d, #5ce1e6) */
+    --color-background: #F3FAFA; /* soft cyan-teal tint */
+    --color-foreground: #061C1A; /* logo dark teal-black */
+    --color-border: #CBE3E2; /* subtle teal border */
+    --color-input: #CBE3E2; /* matching input border */
+    --color-ring: #5CE1E6; /* logo bright cyan focus ring */
+
     /* Card Colors */
     --color-card: #FFFFFF; /* white */
-    --color-card-foreground: #1F2937; /* gray-800 */
-    
+    --color-card-foreground: #061C1A; /* logo dark teal-black */
+
     /* Popover Colors */
     --color-popover: #FFFFFF; /* white */
-    --color-popover-foreground: #1F2937; /* gray-800 */
-    
+    --color-popover-foreground: #061C1A; /* logo dark teal-black */
+
     /* Muted Colors */
-    --color-muted: #F1F5F9; /* slate-100 */
-    --color-muted-foreground: #6B7280; /* gray-500 */
-    
+    --color-muted: #E3F2F2; /* soft teal wash */
+    --color-muted-foreground: #436564; /* muted deep teal */
+
     /* Primary Colors */
-    --color-primary: #1E40AF; /* blue-800 */
+    --color-primary: #0B6E6C; /* accessible deep teal matching #559e9d */
     --color-primary-foreground: #FFFFFF; /* white */
-    
+
     /* Secondary Colors */
-    --color-secondary: #64748B; /* slate-500 */
+    --color-secondary: #559E9D; /* logo teal */
     --color-secondary-foreground: #FFFFFF; /* white */
-    
+
     /* Accent Colors */
-    --color-accent: #F59E0B; /* amber-500 */
-    --color-accent-foreground: #FFFFFF; /* white */
-    
+    --color-accent: #5CE1E6; /* logo bright cyan */
+    --color-accent-foreground: #061C1A; /* logo dark teal-black */
+
     /* Success Colors */
-    --color-success: #10B981; /* emerald-500 */
+    --color-success: #0E8A78; /* teal-emerald */
     --color-success-foreground: #FFFFFF; /* white */
-    
+
     /* Warning Colors */
     --color-warning: #F59E0B; /* amber-500 */
-    --color-warning-foreground: #FFFFFF; /* white */
-    
+    --color-warning-foreground: #061C1A; /* dark text for contrast */
+
     /* Error/Destructive Colors */
     --color-error: #EF4444; /* red-500 */
     --color-error-foreground: #FFFFFF; /* white */
@@ -55,7 +55,7 @@
   * {
     @apply border-border;
   }
-  
+
   body {
     @apply bg-background text-foreground;
     font-feature-settings: "rlig" 1, "calt" 1;
@@ -64,14 +64,14 @@
 
 @layer utilities {
   .text-shadow-sm {
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+    text-shadow: 0 1px 2px rgba(6, 28, 26, 0.06);
   }
-  
+
   .text-shadow {
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    text-shadow: 0 1px 3px rgba(6, 28, 26, 0.12);
   }
-  
+
   .text-shadow-lg {
-    text-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    text-shadow: 0 4px 6px rgba(6, 28, 26, 0.14);
   }
 }
