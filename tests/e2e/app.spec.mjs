@@ -108,6 +108,13 @@ function setupMockApi(page, options = {}) {
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: templates }) });
     }
 
+    if (path === '/api/v1/telephony/status') {
+      return route.fulfill({ json: { configured: false } });
+    }
+    if (path === '/api/v1/telephony/connect') {
+      expect(route.request().postDataJSON().mode).toBe('tab');
+      return route.fulfill({ json: { configured: true, mode: 'tab', masked: '••••0006', ref: 'test-handle' } });
+    }
     if (path === '/api/v1/calls/test' && method === 'POST') {
       const body = JSON.parse(route.request().postData() || '{}');
       const created = {
@@ -211,6 +218,7 @@ test('OIDC callback, agent/contact CRUD, guided test call, transcript viewing, a
 
   // Guided Test Call & Transcript
   await page.goto('/start-call-campaign');
+  await page.getByRole('button', { name: 'Browser test', exact: true }).click();
   await page.routeWebSocket('ws://localhost:8080/ws', ws => {
     ws.onMessage(msg => {
       expect(JSON.parse(msg)).toEqual({ type: 'text', text: 'bye' });
@@ -228,6 +236,15 @@ test('OIDC callback, agent/contact CRUD, guided test call, transcript viewing, a
   await expect(page.getByText('Test complete')).toBeVisible();
   await expect(start).toBeEnabled();
   await page.getByRole('button', { name: 'Phone call', exact: true }).click();
+  await expect(page.getByText('No Telephony Provider configured')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Initiate Permitted Test Call/i })).toBeDisabled();
+  await page.getByLabel('Account SID', { exact: true }).fill('AC' + 'a'.repeat(32));
+  await page.getByLabel(/Auth Token/).fill('b'.repeat(32));
+  await page.getByLabel(/Voice-enabled Twilio number/).fill('+15005550006');
+  await page.getByLabel('Remember connection').selectOption('tab');
+  await page.getByRole('button', { name: 'Verify and connect Twilio' }).click();
+  await expect(page.getByText('Twilio · ••••0006')).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.getItem('telecore.phone.reference'))).toBe('test-handle');
   await expect(page.getByText(/Consent granted and contact is not opted out/i)).toBeVisible();
   await page.getByRole('button', { name: /Initiate Permitted Test Call/i }).click();
   await expect(page.getByText('vs_e2e_1')).toBeVisible();
