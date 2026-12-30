@@ -126,6 +126,13 @@ function setupMockApi(page, options = {}) {
       return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(created) });
     }
 
+    if (path === '/api/v1/sessions' && method === 'POST') {
+      expect(route.request().postDataJSON().consentGranted).toBe(true);
+      return route.fulfill({ status: 201, json: { voiceSessionId: 'browser1' } });
+    }
+    if (path === '/api/v1/sessions/browser1/credentials') {
+      return route.fulfill({ json: { token: 'test' } });
+    }
     if (path === '/api/v1/sessions' && method === 'GET') {
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: sessions, total: sessions.length }) });
     }
@@ -204,6 +211,23 @@ test('OIDC callback, agent/contact CRUD, guided test call, transcript viewing, a
 
   // Guided Test Call & Transcript
   await page.goto('/start-call-campaign');
+  await page.routeWebSocket('ws://localhost:8080/ws', ws => {
+    ws.onMessage(msg => {
+      expect(JSON.parse(msg)).toEqual({ type: 'text', text: 'bye' });
+      ws.send(JSON.stringify({ type: 'bot_response', reply: 'Test complete', action: 'hangup' }));
+    });
+    ws.send(JSON.stringify({ type: 'bot_response', reply: 'Browser greeting' }));
+  });
+  const start = page.getByRole('button', { name: 'Start browser test' });
+  await expect(start).toBeDisabled();
+  await page.getByText(/I agree to transcript storage/).click();
+  await start.click();
+  await expect(page.getByText('Browser greeting')).toBeVisible();
+  await page.getByPlaceholder('Type a reply').fill('bye');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(page.getByText('Test complete')).toBeVisible();
+  await expect(start).toBeEnabled();
+  await page.getByRole('button', { name: 'Phone call', exact: true }).click();
   await expect(page.getByText(/Consent granted and contact is not opted out/i)).toBeVisible();
   await page.getByRole('button', { name: /Initiate Permitted Test Call/i }).click();
   await expect(page.getByText('vs_e2e_1')).toBeVisible();
