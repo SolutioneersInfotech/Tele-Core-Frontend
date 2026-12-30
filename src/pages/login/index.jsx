@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet';
-import { ShieldCheck, ArrowRight, AlertCircle, Loader2 } from 'lucide-react';
+import { ArrowRight, AlertCircle, Loader2 } from 'lucide-react';
 import Button from '../../components/ui/Button';
-import { getAuthConfig, getSession, startOidcLogin } from '../../lib/auth';
+import { getSession, startOidcLogin } from '../../lib/auth';
 
 const Login = () => {
   const navigate = useNavigate();
@@ -15,7 +15,6 @@ const Login = () => {
     location.state?.error ||
     (reason === 'session_expired' ? 'Your session has expired. Please sign in again.' : null);
   const [error, setError] = useState(initialError);
-  const authConfig = getAuthConfig();
 
   useEffect(() => {
     if (getSession()) {
@@ -60,15 +59,6 @@ const Login = () => {
                 <span>{error}</span>
               </div>
             )}
-
-            <div className="rounded-lg bg-muted/50 border border-border p-4 space-y-2 text-xs text-muted-foreground">
-              <div className="flex items-center gap-2 text-foreground font-medium text-sm">
-                <ShieldCheck className="w-4 h-4 text-primary" />
-                <span>OIDC Authorization Code + PKCE</span>
-              </div>
-              <p>Issuer: <code className="text-foreground">{authConfig.issuer}</code></p>
-              <p>Client ID: <code className="text-foreground">{authConfig.clientId}</code></p>
-            </div>
 
             <Button
               type="button"
