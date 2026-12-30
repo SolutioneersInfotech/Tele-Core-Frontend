@@ -1,3 +1,4 @@
+import PhoneSetup from './PhoneSetup';
 import BrowserTest from './BrowserTest';
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -7,7 +8,9 @@ import Button from '../../components/ui/Button';
 import { teleCoreApi } from '../../lib/api';
 
 const StartCallGuidedWorkflow = () => {
-  const [browser, setBrowser] = useState(true);
+  const [browser, setBrowser] = useState(false);
+  const [provider, setProvider] = useState(null);
+  const [generation, reconnect] = useState(0);
   const [agents, setAgents] = useState([]);
   const [contacts, setContacts] = useState([]);
   const [templates, setTemplates] = useState([]);
@@ -61,10 +64,12 @@ const StartCallGuidedWorkflow = () => {
   );
 
   async function handleInitiateCall() {
+    if (!provider?.configured || submitting) return;
     setError(null);
     setSubmitting(true);
     try {
       const payload = {
+        providerRef: provider.ref || undefined,
         agentId: selectedAgentId || undefined,
         contactId: selectedContactId,
         templateId: selectedTemplateId || undefined,
@@ -78,7 +83,11 @@ const StartCallGuidedWorkflow = () => {
       const tr = await teleCoreApi.getTranscript(session.voiceSessionId);
       setTranscript(tr);
     } catch (err) {
-      setError(err.message || 'Failed to initiate call.');
+      if (['telephony_unconfigured', 'provider_expired'].includes(err.code)) {
+        setProvider(null);
+        reconnect(n => n + 1);
+        setError('No Telephony Provider configured');
+      } else setError(err.message || 'Failed to initiate call.');
     } finally {
       setSubmitting(false);
     }
@@ -113,12 +122,13 @@ const StartCallGuidedWorkflow = () => {
         </div>
 
         <div className="flex gap-2">
-          {['Browser test', 'Phone call'].map((label, i) => (
-            <button disabled={submitting} key={label} aria-pressed={browser === (i === 0)}
-              className={'rounded-lg px-4 py-2 text-sm ' + (browser === (i === 0) ? 'bg-primary text-primary-foreground' : 'border border-border')}
-              onClick={() => setBrowser(i === 0)}>{label}</button>
+          {['Phone call', 'Browser test'].map((label, i) => (
+            <button disabled={submitting} key={label} aria-pressed={browser === (i === 1)}
+              className={'rounded-lg px-4 py-2 text-sm ' + (browser === (i === 1) ? 'bg-primary text-primary-foreground' : 'border border-border')}
+              onClick={() => setBrowser(i === 1)}>{label}</button>
           ))}
         </div>
+        {!browser && <PhoneSetup key={generation} locked={submitting} onChange={setProvider} />}
         {error && (
           <div role="alert" className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
             <AlertCircle className="w-4 h-4 flex-shrink-0" />
@@ -237,7 +247,7 @@ const StartCallGuidedWorkflow = () => {
                 variant="default"
                 size="lg"
                 className="w-full gap-2"
-                disabled={submitting || !consentValid || !selectedAgentId}
+                disabled={!provider?.configured || submitting || !consentValid || !selectedAgentId}
                 onClick={handleInitiateCall}
               >
                 <Phone className="w-4 h-4" />

@@ -40,13 +40,13 @@ const Dashboard = () => {
           <div>
             <h1 className="text-2xl font-bold text-foreground">Dashboard</h1>
             <p className="text-sm text-muted-foreground mt-1">
-              Live tenant metrics, provider readiness, and recent voice sessions.
+              Recent voice sessions, provider availability and usage.
             </p>
           </div>
           <Link to="/start-call-campaign">
             <Button variant="default" className="gap-2">
               <Phone className="w-4 h-4" />
-              <span>Guided Test Call</span>
+              <span>Phone call & setup</span>
               <ArrowRight className="w-4 h-4" />
             </Button>
           </Link>
@@ -129,7 +129,7 @@ const Dashboard = () => {
                     { name: 'Google Cloud TTS (Default)', ok: providers.tts?.google?.configured },
                     { name: 'Sarvam AI Bulbul v4 Flash', ok: providers.tts?.sarvam?.configured },
                     { name: 'ElevenLabs TTS', ok: providers.tts?.elevenlabs?.configured, disabled: !providers.tts?.elevenlabs?.enabled },
-                    { name: 'Twilio Telephony', ok: providers.telephony?.twilioConfigured },
+                    { name: 'Phone calls · Twilio', ok: providers.telephony?.twilioConfigured },
                     { name: 'Gemini LLM', ok: providers.llm?.geminiConfigured },
                   ].map((p) => (
                     <div key={p.name} className="flex items-center justify-between py-1.5 border-b border-border last:border-0">
@@ -161,7 +161,7 @@ const Dashboard = () => {
               </div>
               {(summary?.recentCalls || []).length === 0 ? (
                 <p className="text-sm text-muted-foreground py-4">
-                  No calls recorded yet. Use the Guided Test Call workflow to initiate your first permitted call.
+                  No calls recorded yet. Use the Phone call & setup workflow to initiate your first permitted call.
                 </p>
               ) : (
                 <div className="overflow-x-auto">
@@ -179,7 +179,7 @@ const Dashboard = () => {
                       {summary.recentCalls.map((call) => (
                         <tr key={call.voiceSessionId} className="border-b border-border last:border-0">
                           <td className="py-2.5 pr-4 font-mono text-xs">{call.voiceSessionId.slice(0, 14)}...</td>
-                          <td className="py-2.5 pr-4">{call.toNumber || 'Browser WS'}</td>
+                          <td className="py-2.5 pr-4">{call.toNumber || 'Browser test'}</td>
                           <td className="py-2.5 pr-4">{call.callStatus}</td>
                           <td className="py-2.5 pr-4">{call.durationSeconds}s</td>
                           <td className="py-2.5 text-muted-foreground text-xs">
