@@ -16,6 +16,7 @@ export default function BrowserTest({ agents }) {
   const log = useRef(null);
   const available = agents.filter(a => a.status !== 'archived');
   const agent = available.find(a => a.agentId === selected) || available[0];
+  const speechLocale = agent?.language === 'hinglish' ? 'hi-IN' : (agent?.language || 'en-IN');
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   const active = ['Connecting', 'Ready', 'Thinking'].includes(phase);
   const ready = phase === 'Ready';
@@ -66,7 +67,7 @@ export default function BrowserTest({ agents }) {
         if (data.intent === 'fallback') notify('AI reply unavailable. Using a fallback response.');
         if (window.speechSynthesis && window.SpeechSynthesisUtterance) {
           const speech = new SpeechSynthesisUtterance(data.reply);
-          speech.lang = agent.language || 'en-IN';
+          speech.lang = speechLocale;
           window.speechSynthesis.cancel();
           window.speechSynthesis.speak(speech);
         }
@@ -92,7 +93,7 @@ export default function BrowserTest({ agents }) {
     try {
       const rec = new Recognition();
       mic.current = rec;
-      rec.lang = agent.language || 'en-IN';
+      rec.lang = speechLocale;
       rec.onresult = e => {
         if (mic.current !== rec) return;
         stopMic();
