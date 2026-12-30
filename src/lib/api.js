@@ -97,6 +97,8 @@ export const teleCoreApi = {
     ).toString();
     return apiRequest(`/api/v1/sessions${qs ? `?${qs}` : ''}`);
   },
+  createBrowserSession: (body) => apiRequest('/api/v1/sessions', { method: 'POST', body }),
+  streamCredentials: (id) => apiRequest(`/api/v1/sessions/${encodeURIComponent(id)}/credentials`, { method: 'POST' }),
   getSession: (id) => apiRequest(`/api/v1/sessions/${encodeURIComponent(id)}`),
   getTranscript: (id) => apiRequest(`/api/v1/sessions/${encodeURIComponent(id)}/transcript`),
   terminateSession: (id) => apiRequest(`/api/v1/sessions/${encodeURIComponent(id)}/terminate`, { method: 'POST' }),

@@ -1,3 +1,4 @@
+import BrowserTest from './BrowserTest';
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Phone, ShieldCheck, AlertCircle, CheckCircle2, RefreshCw, FileText, Loader2 } from 'lucide-react';
@@ -6,6 +7,7 @@ import Button from '../../components/ui/Button';
 import { teleCoreApi } from '../../lib/api';
 
 const StartCallGuidedWorkflow = () => {
+  const [browser, setBrowser] = useState(true);
   const [agents, setAgents] = useState([]);
   const [contacts, setContacts] = useState([]);
   const [templates, setTemplates] = useState([]);
@@ -104,10 +106,17 @@ const StartCallGuidedWorkflow = () => {
         <div>
           <h1 className="text-2xl font-bold text-foreground">Guided Call Workflow</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Select an agent &rarr; select a consented contact &rarr; review consent &rarr; initiate a single test or outbound call &rarr; view transcript.
+            {browser ? 'Try your agent here without calling a contact.' : 'Select an agent and a consented contact to place a phone call.'}
           </p>
         </div>
 
+        <div className="flex gap-2">
+          {['Browser test', 'Phone call'].map((label, i) => (
+            <button key={label} aria-pressed={browser === (i === 0)}
+              className={'rounded-lg px-4 py-2 text-sm ' + (browser === (i === 0) ? 'bg-primary text-primary-foreground' : 'border border-border')}
+              onClick={() => setBrowser(i === 0)}>{label}</button>
+          ))}
+        </div>
         {error && (
           <div role="alert" className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
             <AlertCircle className="w-4 h-4 flex-shrink-0" />
@@ -120,7 +129,7 @@ const StartCallGuidedWorkflow = () => {
             <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2" />
             Loading agents, contacts, and templates...
           </div>
-        ) : (
+        ) : browser ? <BrowserTest agents={agents} /> : (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <div className="lg:col-span-6 bg-card border border-border rounded-xl p-5 space-y-5">
               {/* Step 1 */}
