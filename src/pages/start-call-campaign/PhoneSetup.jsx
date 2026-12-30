@@ -111,7 +111,7 @@ export default function PhoneSetup({ onChange, locked }) {
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     {status.configured && !editing ? <p className="text-sm text-muted-foreground">
       {status.ref ? 'Temporary connection · up to 30 minutes.' : 'Ready for phone calls.'} Test calls dial real numbers and may incur charges.
-    </p> : <form autoComplete="off" onSubmit={submit} className="space-y-4">
+    </p> : <form method="post" autoComplete="off" onSubmit={submit} className="space-y-4">
       <p className="text-sm text-muted-foreground">Open the <a className={link} href="https://console.twilio.com/" target="_blank" rel="noreferrer">Twilio Console</a> and copy your account details. Use your Twilio number as the caller. Verify the destination separately on trial accounts.</p>
       <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {fields.map(([name, label, hint, required]) => <label key={name} className="text-sm font-medium">{label}

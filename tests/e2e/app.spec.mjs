@@ -144,6 +144,9 @@ function setupMockApi(page, options = {}) {
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: sessions, total: sessions.length }) });
     }
 
+    if (path === '/api/v1/sessions/vs_e2e_1') {
+      return route.fulfill({ json: sessions[0] });
+    }
     if (path === '/api/v1/sessions/vs_e2e_1/transcript') {
       return route.fulfill({
         status: 200,
@@ -249,6 +252,11 @@ test('OIDC callback, agent/contact CRUD, guided test call, transcript viewing, a
   await page.getByRole('button', { name: /Initiate Permitted Test Call/i }).click();
   await expect(page.getByText('vs_e2e_1')).toBeVisible();
   await expect(page.getByText('Hello! Calling from Acme.')).toBeVisible();
+
+  await page.route('**/api/v1/sessions/vs_e2e_1/transcript', route => route.fulfill({ status: 503, json: {} }), { times: 1 });
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await expect(page.getByText(/Transcript unavailable/)).toBeVisible();
+  await expect(page.getByRole('button', { name: /Initiate Permitted Test Call/i })).toBeEnabled();
 
   // Call History & Transcript Modal
   await page.goto('/call-history');
