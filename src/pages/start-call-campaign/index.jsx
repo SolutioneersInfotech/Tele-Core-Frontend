@@ -26,12 +26,14 @@ const StartCallGuidedWorkflow = () => {
 
   useEffect(() => {
     let active = true;
+    setLoading(true);
+    setError(null);
     (async () => {
       try {
         const [agRes, ctRes, tplRes] = await Promise.all([
           teleCoreApi.listAgents(),
-          teleCoreApi.listContacts(),
-          teleCoreApi.listTemplates(),
+          browser ? {} : teleCoreApi.listContacts(),
+          browser ? {} : teleCoreApi.listTemplates(),
         ]);
         if (!active) return;
         const agList = agRes.items || [];
@@ -51,7 +53,7 @@ const StartCallGuidedWorkflow = () => {
     return () => {
       active = false;
     };
-  }, []);
+  }, [browser]);
 
   const selectedContact = contacts.find((c) => c.contactId === selectedContactId) || null;
   const consentValid = Boolean(
@@ -112,7 +114,7 @@ const StartCallGuidedWorkflow = () => {
 
         <div className="flex gap-2">
           {['Browser test', 'Phone call'].map((label, i) => (
-            <button key={label} aria-pressed={browser === (i === 0)}
+            <button disabled={submitting} key={label} aria-pressed={browser === (i === 0)}
               className={'rounded-lg px-4 py-2 text-sm ' + (browser === (i === 0) ? 'bg-primary text-primary-foreground' : 'border border-border')}
               onClick={() => setBrowser(i === 0)}>{label}</button>
           ))}
@@ -127,7 +129,7 @@ const StartCallGuidedWorkflow = () => {
         {loading ? (
           <div className="bg-card border border-border rounded-xl p-10 text-center text-muted-foreground">
             <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2" />
-            Loading agents, contacts, and templates...
+            {browser ? 'Loading agents…' : 'Loading agents, contacts, and templates…'}
           </div>
         ) : browser ? <BrowserTest agents={agents} /> : (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
