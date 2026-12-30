@@ -60,28 +60,39 @@ const StartCallGuidedWorkflow = () => {
     };
   }, [browser]);
 
+  const [refreshKey, refresh] = useState(0);
+  const [transcriptError, setTranscriptError] = useState(false);
+  const sessionId = activeSession?.voiceSessionId;
+
   useEffect(() => {
-    if (!activeSession || activeSession.status === 'ended' || mode !== 'Phone call') return;
+    if (!sessionId || activeSession.status === 'ended' || mode !== 'Phone call') return;
     let stopped = false;
     let timer;
     async function poll() {
       try {
-        const current = await teleCoreApi.getSession(activeSession.voiceSessionId);
+        const current = await teleCoreApi.getSession(sessionId);
         if (stopped) return;
-        if (current.status === 'ended') {
-          const final = await teleCoreApi.getTranscript(current.voiceSessionId);
-          if (!stopped) { setTranscript(final); setActiveSession(current); }
-          return;
-        }
-        setActiveSession(current);
-        timer = setTimeout(poll, 5000);
+        setActiveSession(prev => prev?.voiceSessionId === sessionId && prev.status !== 'ended' ? current : prev);
+        if (current.status !== 'ended') timer = setTimeout(poll, 5000);
       } catch {
         if (!stopped) setError('Automatic refresh paused. Refresh the session to check the outcome.');
       }
     }
     timer = setTimeout(poll, 5000);
     return () => { stopped = true; clearTimeout(timer); };
-  }, [activeSession?.voiceSessionId, activeSession?.status, mode]);
+  }, [sessionId, activeSession?.status, mode, refreshKey]);
+
+  useEffect(() => {
+    if (!sessionId || mode !== 'Phone call') return;
+    let stopped = false;
+    setTranscriptError(false);
+    teleCoreApi.getTranscript(sessionId).then(tr => {
+      if (!stopped) setTranscript(tr);
+    }).catch(() => {
+      if (!stopped) setTranscriptError(true);
+    });
+    return () => { stopped = true; };
+  }, [sessionId, activeSession?.status, mode, refreshKey]);
 
   const selectedContact = contacts.find((c) => c.contactId === selectedContactId) || null;
   const consentValid = Boolean(
@@ -107,8 +118,7 @@ const StartCallGuidedWorkflow = () => {
         : await teleCoreApi.initiateCall(payload, idempotencyKey);
       setTranscript(null);
       setActiveSession(session);
-      const tr = await teleCoreApi.getTranscript(session.voiceSessionId);
-      setTranscript(tr);
+
     } catch (err) {
       if (['telephony_unconfigured', 'provider_expired'].includes(err.code)) {
         setProvider(null);
@@ -124,15 +134,13 @@ const StartCallGuidedWorkflow = () => {
     if (!activeSession) return;
     setRefreshing(true);
     try {
-      const [sess, tr] = await Promise.all([
-        teleCoreApi.getSession(activeSession.voiceSessionId),
-        teleCoreApi.getTranscript(activeSession.voiceSessionId),
-      ]);
-      setActiveSession(sess);
-      setTranscript(tr);
+      setError(null);
+      const sess = await teleCoreApi.getSession(sessionId);
+      setActiveSession(prev => prev?.voiceSessionId === sessionId && prev.status !== 'ended' ? sess : prev);
     } catch (err) {
       setError(err.message || 'Failed to refresh session.');
     } finally {
+      refresh(n => n + 1);
       setRefreshing(false);
     }
   }
@@ -332,8 +340,9 @@ const StartCallGuidedWorkflow = () => {
                   </div>
 
                   <div className="space-y-2 max-h-80 overflow-y-auto">
+                    {transcriptError && <p role="alert" className="text-sm text-destructive">Transcript unavailable. Use Refresh to retry.</p>}
                     {(transcript?.turns || []).length === 0 ? (
-                      <p className="text-xs text-muted-foreground">Waiting for conversation turns...</p>
+                      <p className="text-xs text-muted-foreground">{transcriptError ? '' : activeSession.status === 'ended' ? 'No conversation recorded.' : 'Waiting for conversation turns…'}</p>
                     ) : (
                       transcript.turns.map((turn) => (
                         <div

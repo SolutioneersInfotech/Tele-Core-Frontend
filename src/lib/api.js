@@ -33,6 +33,7 @@ export async function apiRequest(path, options = {}) {
     }
     return fetchImpl(`${getApiBaseUrl()}${path}`, {
       method: options.method || 'GET',
+      ...(path.startsWith('/api/v1/telephony/') ? { redirect: 'error', cache: 'no-store' } : {}),
       headers,
       ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
     });
