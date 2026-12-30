@@ -1,3 +1,4 @@
+import PhoneCampaign from './PhoneCampaign';
 import PhoneSetup from './PhoneSetup';
 import BrowserTest from './BrowserTest';
 import React, { useEffect, useState } from 'react';
@@ -8,7 +9,8 @@ import Button from '../../components/ui/Button';
 import { teleCoreApi } from '../../lib/api';
 
 const StartCallGuidedWorkflow = () => {
-  const [browser, setBrowser] = useState(false);
+  const [mode, setMode] = useState('Phone call');
+  const browser = mode === 'Browser test';
   const [provider, setProvider] = useState(null);
   const [generation, reconnect] = useState(0);
   const [agents, setAgents] = useState([]);
@@ -58,6 +60,29 @@ const StartCallGuidedWorkflow = () => {
     };
   }, [browser]);
 
+  useEffect(() => {
+    if (!activeSession || activeSession.status === 'ended' || mode !== 'Phone call') return;
+    let stopped = false;
+    let timer;
+    async function poll() {
+      try {
+        const current = await teleCoreApi.getSession(activeSession.voiceSessionId);
+        if (stopped) return;
+        if (current.status === 'ended') {
+          const final = await teleCoreApi.getTranscript(current.voiceSessionId);
+          if (!stopped) { setTranscript(final); setActiveSession(current); }
+          return;
+        }
+        setActiveSession(current);
+        timer = setTimeout(poll, 5000);
+      } catch {
+        if (!stopped) setError('Automatic refresh paused. Refresh the session to check the outcome.');
+      }
+    }
+    timer = setTimeout(poll, 5000);
+    return () => { stopped = true; clearTimeout(timer); };
+  }, [activeSession?.voiceSessionId, activeSession?.status, mode]);
+
   const selectedContact = contacts.find((c) => c.contactId === selectedContactId) || null;
   const consentValid = Boolean(
     selectedContact && selectedContact.consentStatus === 'granted' && !selectedContact.optedOut,
@@ -72,6 +97,7 @@ const StartCallGuidedWorkflow = () => {
         providerRef: provider.ref || undefined,
         agentId: selectedAgentId || undefined,
         contactId: selectedContactId,
+        expectedPhone: selectedContact.phone,
         templateId: selectedTemplateId || undefined,
         isTestCall,
       };
@@ -79,6 +105,7 @@ const StartCallGuidedWorkflow = () => {
       const session = isTestCall
         ? await teleCoreApi.initiateTestCall(payload, idempotencyKey)
         : await teleCoreApi.initiateCall(payload, idempotencyKey);
+      setTranscript(null);
       setActiveSession(session);
       const tr = await teleCoreApi.getTranscript(session.voiceSessionId);
       setTranscript(tr);
@@ -121,11 +148,11 @@ const StartCallGuidedWorkflow = () => {
           </p>
         </div>
 
-        <div className="flex gap-2">
-          {['Phone call', 'Browser test'].map((label, i) => (
-            <button disabled={submitting} key={label} aria-pressed={browser === (i === 1)}
-              className={'rounded-lg px-4 py-2 text-sm ' + (browser === (i === 1) ? 'bg-primary text-primary-foreground' : 'border border-border')}
-              onClick={() => setBrowser(i === 1)}>{label}</button>
+        <div className="flex flex-wrap gap-2">
+          {['Phone call', 'Campaign', 'Browser test'].map((label) => (
+            <button disabled={submitting} key={label} aria-pressed={mode === label}
+              className={'rounded-lg px-4 py-2 text-sm ' + (mode === label ? 'bg-primary text-primary-foreground' : 'border border-border')}
+              onClick={() => setMode(label)}>{label}</button>
           ))}
         </div>
         {!browser && <PhoneSetup key={generation} locked={submitting} onChange={setProvider} />}
@@ -141,7 +168,9 @@ const StartCallGuidedWorkflow = () => {
             <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2" />
             {browser ? 'Loading agents…' : 'Loading agents, contacts, and templates…'}
           </div>
-        ) : browser ? <BrowserTest agents={agents} /> : (
+        ) : browser ? <BrowserTest agents={agents} /> : mode === 'Campaign' ? (
+          <PhoneCampaign agents={agents} templates={templates} contacts={contacts} provider={provider} onBusy={setSubmitting} />
+        ) : (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <div className="lg:col-span-6 bg-card border border-border rounded-xl p-5 space-y-5">
               {/* Step 1 */}
@@ -247,7 +276,7 @@ const StartCallGuidedWorkflow = () => {
                 variant="default"
                 size="lg"
                 className="w-full gap-2"
-                disabled={!provider?.configured || submitting || !consentValid || !selectedAgentId}
+                disabled={(activeSession && activeSession.status !== 'ended') || !provider?.configured || submitting || !consentValid || !selectedAgentId}
                 onClick={handleInitiateCall}
               >
                 <Phone className="w-4 h-4" />

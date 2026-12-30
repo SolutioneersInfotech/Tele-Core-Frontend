@@ -99,8 +99,18 @@ export default function BrowserTest({ agents }) {
         stopMic();
         send(e.results[0][0].transcript);
       };
-      rec.onerror = () => {
-        if (mic.current === rec) notify('Speech unavailable. Check microphone access or type below.');
+      rec.onerror = event => {
+        if (mic.current !== rec) return;
+        mic.current = null;
+        listen(false);
+        notify(({
+          'not-allowed': 'Allow microphone access in site settings, then try Speak again.',
+          'service-not-allowed': 'Speech recognition is blocked by this browser. Try another supported browser.',
+          'audio-capture': 'No microphone available. Check your input device and system permissions.',
+          'no-speech': 'No speech detected. Tap Speak and try again.',
+          network: 'Speech service unreachable. Check your connection or type a reply.',
+          'language-not-supported': 'This speech service does not support the selected language.',
+        })[event.error] || 'Speech unavailable. Try again or type a reply.');
       };
       rec.onend = () => {
         if (mic.current === rec) { mic.current = null; listen(false); }
