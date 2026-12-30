@@ -37,7 +37,7 @@ export function startBrowserTest({ api, base, agent, onReply, onEnd, Socket = We
         clearTimeout(timer);
         ready = data.action !== 'hangup';
         onReply(data);
-        if (!ready) stop();
+        if (data.action === 'hangup') stop();
       };
     } catch (error) {
       stop(error.status ? error.message : 'Could not start browser test.', true);

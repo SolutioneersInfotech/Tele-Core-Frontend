@@ -17,13 +17,16 @@ test('browser test keeps stream credentials out of URL and waits for replies', a
     close() { this.readyState = 3; }
   }
   const call = startBrowserTest({ api, base: 'https://example.org', agent: { agentId: 'abc' }, Socket,
-    onReply: data => received.push(data.reply), onEnd: () => received.push('ended') });
+    onReply: data => {
+      received.push(data.reply);
+      if (data.reply === 'hello') assert.equal(call.send('bye'), true);
+    }, onEnd: () => received.push('ended') });
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(socket.url, 'wss://example.org/ws');
   assert.deepEqual(socket.protocols, ['telecore.browser.v1', 'bearer.abc']);
   assert.equal(call.send('early'), false);
   socket.onmessage({ data: '{"type":"bot_response","reply":"hello"}' });
-  assert.equal(call.send('bye'), true);
+  assert.equal(socket.readyState, 1);
   assert.equal(call.send('duplicate'), false);
   socket.onmessage({ data: '{"type":"bot_response","reply":"bye","action":"hangup"}' });
   call.end();
