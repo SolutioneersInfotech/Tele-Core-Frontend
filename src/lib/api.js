@@ -212,4 +212,13 @@ export const teleCoreApi = {
   listWebhookDeliveries: (id) => apiRequest(`/api/v1/webhooks/${encodeURIComponent(id)}/deliveries`),
   replayWebhookDelivery: (deliveryId) =>
     apiRequest(`/api/v1/webhooks/deliveries/${encodeURIComponent(deliveryId)}/replay`, { method: 'POST', body: {} }),
+
+  // TC-07 Inbound Calling, IVR & Human Transfer
+  getInboundCapabilities: () => apiRequest('/api/v1/inbound/capabilities'),
+  listInboundNumbers: () => apiRequest('/api/v1/inbound/numbers'),
+  createInboundNumber: (payload) => apiRequest('/api/v1/inbound/numbers', { method: 'POST', body: payload }),
+  updateInboundNumber: (id, payload) => apiRequest(`/api/v1/inbound/numbers/${encodeURIComponent(id)}`, { method: 'PUT', body: payload }),
+  deleteInboundNumber: (id) => apiRequest(`/api/v1/inbound/numbers/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  simulateInboundCall: (payload) => apiRequest('/api/v1/inbound/simulate', { method: 'POST', body: payload }),
+  listInboundCalls: () => apiRequest('/api/v1/inbound/calls'),
 };

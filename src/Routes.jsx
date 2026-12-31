@@ -16,6 +16,7 @@ import CallHistory from "pages/call-history";
 import CallTemplates from "pages/call-templates";
 import ContactsManagement from "pages/contacts-management";
 import CampaignsPage from "pages/campaigns";
+import InboundCallsPage from "pages/inbound-calls";
 import AnalyticsPage from "pages/analytics";
 import LeadsPage from "pages/leads";
 import DeveloperPage from "pages/developer";
@@ -98,6 +99,14 @@ const Routes = () => {
             element={
               <ProtectedRoute>
                 <CampaignsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/inbound-calls"
+            element={
+              <ProtectedRoute>
+                <InboundCallsPage />
               </ProtectedRoute>
             }
           />

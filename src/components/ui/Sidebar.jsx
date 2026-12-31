@@ -20,6 +20,7 @@ const NAV_GROUPS = [
       { id: 'contacts', label: 'Contacts', path: '/contacts-management', icon: 'Users' },
       { id: 'templates', label: 'Call Templates', path: '/call-templates', icon: 'FileText' },
       { id: 'guided-call', label: 'Test & Outbound Call', path: '/start-call-campaign', icon: 'Phone' },
+      { id: 'inbound', label: 'Inbound Calls', path: '/inbound-calls', icon: 'PhoneIncoming' },
       { id: 'campaigns', label: 'Campaigns', path: '/campaigns', icon: 'Megaphone' },
       { id: 'history', label: 'Call History', path: '/call-history', icon: 'Clock' },
     ],
