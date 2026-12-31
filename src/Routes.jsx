@@ -20,6 +20,8 @@ import InboundCallsPage from "pages/inbound-calls";
 import AnalyticsPage from "pages/analytics";
 import LeadsPage from "pages/leads";
 import DeveloperPage from "pages/developer";
+import IntegrationsCatalogPage from "pages/integrations";
+import AutomationsPage from "pages/automations";
 import BillingPage from "pages/billing";
 import AdminSettings from "pages/admin-settings";
 import UserProfile from "pages/user-profile";
@@ -139,7 +141,15 @@ const Routes = () => {
             path="/integrations"
             element={
               <ProtectedRoute>
-                <DeveloperPage mode="integrations" />
+                <IntegrationsCatalogPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/automations"
+            element={
+              <ProtectedRoute>
+                <AutomationsPage />
               </ProtectedRoute>
             }
           />

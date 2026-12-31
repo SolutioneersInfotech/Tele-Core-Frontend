@@ -38,6 +38,7 @@ const NAV_GROUPS = [
     label: 'Configuration',
     items: [
       { id: 'integrations', label: 'Integrations', path: '/integrations', icon: 'Webhook' },
+      { id: 'automations', label: 'Automations', path: '/automations', icon: 'Workflow' },
       { id: 'developer-api', label: 'Developer API', path: '/developer-api', icon: 'KeyRound' },
       { id: 'billing', label: 'Billing & Usage', path: '/billing', icon: 'CreditCard' },
       { id: 'settings', label: 'AI & System Settings', path: '/admin-settings', icon: 'Settings' },

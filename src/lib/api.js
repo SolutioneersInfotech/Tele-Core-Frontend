@@ -241,4 +241,38 @@ export const teleCoreApi = {
   updateBillingDetails: (payload) => apiRequest('/api/v1/billing/details', { method: 'PUT', body: payload }),
   createTestCheckout: (payload) => apiRequest('/api/v1/billing/checkout', { method: 'POST', body: payload }),
   listInvoices: () => apiRequest('/api/v1/billing/invoices'),
+
+  // TC-10 CRM & Communication Integrations + Workflow Automation
+  getIntegrationCatalog: () => apiRequest('/api/v1/integrations/catalog'),
+  listIntegrationConnections: () => apiRequest('/api/v1/integrations/connections'),
+  createIntegrationConnection: (payload) => apiRequest('/api/v1/integrations/connections', { method: 'POST', body: payload }),
+  updateIntegrationConnection: (id, payload) =>
+    apiRequest(`/api/v1/integrations/connections/${encodeURIComponent(id)}`, { method: 'PUT', body: payload }),
+  deleteIntegrationConnection: (id) =>
+    apiRequest(`/api/v1/integrations/connections/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  verifyIntegrationConnection: (id) =>
+    apiRequest(`/api/v1/integrations/connections/${encodeURIComponent(id)}/verify`, { method: 'POST', body: {} }),
+  syncIntegrationConnection: (id, payload) =>
+    apiRequest(`/api/v1/integrations/connections/${encodeURIComponent(id)}/sync`, { method: 'POST', body: payload }),
+  listIntegrationSyncRuns: (id) =>
+    apiRequest(`/api/v1/integrations/connections/${encodeURIComponent(id)}/sync-runs`),
+  listCommTemplates: (channel) =>
+    apiRequest(`/api/v1/integrations/templates${channel ? `?channel=${encodeURIComponent(channel)}` : ''}`),
+  createCommTemplate: (payload) => apiRequest('/api/v1/integrations/templates', { method: 'POST', body: payload }),
+
+  getWorkflowMeta: () => apiRequest('/api/v1/workflows/meta'),
+  listWorkflows: () => apiRequest('/api/v1/workflows'),
+  createWorkflow: (payload) => apiRequest('/api/v1/workflows', { method: 'POST', body: payload }),
+  updateWorkflow: (id, payload) => apiRequest(`/api/v1/workflows/${encodeURIComponent(id)}`, { method: 'PUT', body: payload }),
+  deleteWorkflow: (id) => apiRequest(`/api/v1/workflows/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  duplicateWorkflow: (id) => apiRequest(`/api/v1/workflows/${encodeURIComponent(id)}/duplicate`, { method: 'POST', body: {} }),
+  testWorkflow: (id, payload) => apiRequest(`/api/v1/workflows/${encodeURIComponent(id)}/test`, { method: 'POST', body: { payload } }),
+  listWorkflowExecutions: (workflowId) =>
+    apiRequest(`/api/v1/workflows/executions${workflowId ? `?workflowId=${encodeURIComponent(workflowId)}` : ''}`),
+  approveWorkflowExecution: (id) =>
+    apiRequest(`/api/v1/workflows/executions/${encodeURIComponent(id)}/approve`, { method: 'POST', body: {} }),
+  retryWorkflowExecution: (id) =>
+    apiRequest(`/api/v1/workflows/executions/${encodeURIComponent(id)}/retry`, { method: 'POST', body: {} }),
+  cancelWorkflowExecution: (id) =>
+    apiRequest(`/api/v1/workflows/executions/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: {} }),
 };
