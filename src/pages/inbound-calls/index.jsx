@@ -73,6 +73,24 @@ const InboundCallsPage = () => {
       const approvedDestinations = transferEnabled && transferPhone.trim()
         ? [{ destinationId: 'dst_1', label: transferLabel.trim() || 'Support Desk', phone: transferPhone.trim(), supervisor: true }]
         : [];
+      const usedDigits = new Set();
+      for (const opt of ivrOptions) {
+        const d = String(opt.digit || '').trim();
+        if (ivrEnabled && (!d || usedDigits.has(d))) {
+          setError(`Duplicate or empty IVR digit "${d}". Each IVR option must have a unique digit.`);
+          return;
+        }
+        usedDigits.add(d);
+      }
+      const normalizedOptions = ivrOptions.map((opt) => ({
+        ...opt,
+        ...(opt.action === 'transfer' && !opt.transferDestinationId ? { transferDestinationId: 'dst_1' } : {}),
+      }));
+      const dynamicWelcome =
+        normalizedOptions.length > 0
+          ? `Welcome to TeleAI. ${normalizedOptions.map((o) => `Press ${o.digit} for ${o.label}`).join(', ')}.`
+          : 'Welcome to TeleAI. How can I help you today?';
+
       const created = await teleCoreApi.createInboundNumber({
         phoneNumber: phoneNumber.trim(),
         label: label.trim() || phoneNumber.trim(),
@@ -82,9 +100,9 @@ const InboundCallsPage = () => {
         businessHours: [{ days: [1, 2, 3, 4, 5, 6], startTime: windowStart, endTime: windowEnd }],
         ivr: {
           enabled: ivrEnabled && Boolean(capabilities[provider]?.dtmfIvr ?? true),
-          welcomeGreeting: 'Welcome to TeleAI. Press 1 for Sales or 2 for Human Support.',
+          welcomeGreeting: dynamicWelcome,
           speechEnabled: Boolean(capabilities[provider]?.speechIvr ?? true),
-          options: ivrOptions,
+          options: normalizedOptions,
         },
         transferRules: {
           enabled: transferEnabled && approvedDestinations.length > 0 && Boolean(capabilities[provider]?.humanTransfer ?? true),
@@ -125,7 +143,12 @@ const InboundCallsPage = () => {
   };
 
   const addIvrOption = () => {
-    const nextDigit = String(ivrOptions.length + 1);
+    const used = new Set(ivrOptions.map((o) => String(o.digit || '').trim()));
+    const nextDigit = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'].find((d) => !used.has(d));
+    if (!nextDigit) {
+      setError('All 10 DTMF digits (0-9) are already assigned.');
+      return;
+    }
     setIvrOptions((prev) => [...prev, { digit: nextDigit, label: `Option ${nextDigit}`, action: 'department', department: 'general', speechKeywords: [] }]);
   };
 
@@ -213,7 +236,20 @@ const InboundCallsPage = () => {
                   <div key={idx} className="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs">
                     <input value={opt.digit} onChange={(e) => setIvrOptions((prev) => prev.map((o, i) => i === idx ? { ...o, digit: e.target.value } : o))} placeholder="Digit" className="rounded border border-border bg-background px-2 py-1.5" />
                     <input value={opt.label} onChange={(e) => setIvrOptions((prev) => prev.map((o, i) => i === idx ? { ...o, label: e.target.value } : o))} placeholder="Label" className="rounded border border-border bg-background px-2 py-1.5" />
-                    <select value={opt.action} onChange={(e) => setIvrOptions((prev) => prev.map((o, i) => i === idx ? { ...o, action: e.target.value } : o))} className="rounded border border-border bg-background px-2 py-1.5">
+                    <select
+                      value={opt.action}
+                      onChange={(e) => {
+                        const action = e.target.value;
+                        setIvrOptions((prev) =>
+                          prev.map((o, i) =>
+                            i === idx
+                              ? { ...o, action, ...(action === 'transfer' ? { transferDestinationId: o.transferDestinationId || 'dst_1' } : {}) }
+                              : o,
+                          ),
+                        );
+                      }}
+                      className="rounded border border-border bg-background px-2 py-1.5"
+                    >
                       <option value="department">Route Department</option>
                       <option value="agent">Route AI Agent</option>
                       <option value="transfer">Human Transfer</option>
