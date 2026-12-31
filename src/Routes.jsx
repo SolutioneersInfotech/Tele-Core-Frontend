@@ -18,6 +18,7 @@ import ContactsManagement from "pages/contacts-management";
 import CampaignsPage from "pages/campaigns";
 import AnalyticsPage from "pages/analytics";
 import LeadsPage from "pages/leads";
+import DeveloperPage from "pages/developer";
 import AdminSettings from "pages/admin-settings";
 import UserProfile from "pages/user-profile";
 import NotFound from "pages/NotFound";
@@ -121,6 +122,22 @@ const Routes = () => {
             element={
               <ProtectedRoute>
                 <ContactsManagement />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/integrations"
+            element={
+              <ProtectedRoute>
+                <DeveloperPage mode="integrations" />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/developer-api"
+            element={
+              <ProtectedRoute>
+                <DeveloperPage mode="api" />
               </ProtectedRoute>
             }
           />

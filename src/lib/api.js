@@ -194,4 +194,22 @@ export const teleCoreApi = {
   addLeadNote: (id, text) => apiRequest(`/api/v1/leads/${encodeURIComponent(id)}/notes`, { method: 'POST', body: { text } }),
   listFollowUps: (includeCompleted = false) =>
     apiRequest(`/api/v1/follow-ups${includeCompleted ? '?includeCompleted=true' : ''}`),
+
+  // TC-06 Developer API Keys, Webhooks & OpenAPI
+  getOpenApiSpec: () => apiRequest('/api/v1/openapi.json', { skipAuth: true }),
+  listApiKeys: () => apiRequest('/api/v1/api-keys'),
+  createApiKey: (payload) => apiRequest('/api/v1/api-keys', { method: 'POST', body: payload }),
+  rotateApiKey: (id) => apiRequest(`/api/v1/api-keys/${encodeURIComponent(id)}/rotate`, { method: 'POST', body: {} }),
+  revokeApiKey: (id) => apiRequest(`/api/v1/api-keys/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+  listWebhooks: () => apiRequest('/api/v1/webhooks'),
+  createWebhook: (payload) => apiRequest('/api/v1/webhooks', { method: 'POST', body: payload }),
+  updateWebhook: (id, payload) => apiRequest(`/api/v1/webhooks/${encodeURIComponent(id)}`, { method: 'PUT', body: payload }),
+  deleteWebhook: (id) => apiRequest(`/api/v1/webhooks/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  rotateWebhookSecret: (id) => apiRequest(`/api/v1/webhooks/${encodeURIComponent(id)}/rotate-secret`, { method: 'POST', body: {} }),
+  testWebhook: (id, eventType = 'call.completed') =>
+    apiRequest(`/api/v1/webhooks/${encodeURIComponent(id)}/test`, { method: 'POST', body: { eventType } }),
+  listWebhookDeliveries: (id) => apiRequest(`/api/v1/webhooks/${encodeURIComponent(id)}/deliveries`),
+  replayWebhookDelivery: (deliveryId) =>
+    apiRequest(`/api/v1/webhooks/deliveries/${encodeURIComponent(deliveryId)}/replay`, { method: 'POST', body: {} }),
 };
