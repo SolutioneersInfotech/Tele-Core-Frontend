@@ -24,10 +24,34 @@ const WEEKDAYS = [
   { id: 0, label: 'Sun' },
 ];
 
+// Convert a timezone-less datetime-local value (YYYY-MM-DDTHH:mm) in the chosen IANA timezone to UTC ISO string.
+function wallClockToUtcIso(localDateTime, timeZone) {
+  if (!localDateTime) return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(localDateTime);
+  if (!m) return new Date(localDateTime).toISOString();
+  const [, y, mo, d, h, mi] = m.map(Number);
+  const utcGuess = Date.UTC(y, mo - 1, d, h, mi, 0);
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  }).formatToParts(new Date(utcGuess));
+  const get = (t) => Number(parts.find((p) => p.type === t)?.value || 0);
+  const tzAsUtc = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour') % 24, get('minute'), get('second'));
+  const offsetMs = tzAsUtc - utcGuess;
+  return new Date(utcGuess - offsetMs).toISOString();
+}
+
 const CampaignWizard = ({ agents, contacts, templates, accounts, onClose, onCreated }) => {
   const [step, setStep] = useState(1);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
+  const [createdCampaign, setCreatedCampaign] = useState(null);
 
   // Step 1: Basics, Agent, Template, Provider
   const [name, setName] = useState('');
@@ -81,6 +105,7 @@ const CampaignWizard = ({ agents, contacts, templates, accounts, onClose, onCrea
     const file = e.target.files?.[0];
     if (!file) return;
     setError(null);
+    setImportPreview(null);
     const isXlsx = file.name.toLowerCase().endsWith('.xlsx');
     setImportFormat(isXlsx ? 'xlsx' : 'csv');
     if (isXlsx) {
@@ -96,11 +121,13 @@ const CampaignWizard = ({ agents, contacts, templates, accounts, onClose, onCrea
 
   const runImportPreview = async () => {
     if (!importContent.trim()) {
+      setImportPreview(null);
       setError('Paste CSV rows or upload a CSV / XLSX file first.');
       return;
     }
     setPreviewLoading(true);
     setError(null);
+    setImportPreview(null);
     try {
       const res = await teleCoreApi.previewContactImport({
         format: importFormat,
@@ -111,6 +138,7 @@ const CampaignWizard = ({ agents, contacts, templates, accounts, onClose, onCrea
       });
       setImportPreview(res);
     } catch (err) {
+      setImportPreview(null);
       setError(err?.message || 'Failed to preview contact import.');
     } finally {
       setPreviewLoading(false);
@@ -145,52 +173,66 @@ const CampaignWizard = ({ agents, contacts, templates, accounts, onClose, onCrea
       setStep(1);
       return;
     }
+    if (recipientMode === 'import' && !importPreview?.validRows?.length) {
+      setError('Validate and preview your current CSV / Excel import before creating the campaign.');
+      setStep(2);
+      return;
+    }
     setSubmitting(true);
     try {
-      const payload = {
-        name: name.trim(),
-        description: description.trim(),
-        agentId,
-        templateId: templateId || undefined,
-        providerRef: providerRef || undefined,
-        dryRun,
-        contactGroup: contactGroup.trim() || undefined,
-        tags: contactGroup.trim() ? [contactGroup.trim()] : [],
-        schedule: {
-          timezone,
-          startAt: startAt ? new Date(startAt).toISOString() : null,
-          callingWindows: windowDays.length
-            ? [{ days: windowDays, startTime: windowStart, endTime: windowEnd }]
-            : [],
-        },
-        limits: {
-          maxConcurrentCalls: Number(maxConcurrentCalls),
-          dailySpendLimitUsd: Number(dailySpendLimitUsd),
-          campaignSpendLimitUsd: Number(campaignSpendLimitUsd),
-          maxCallDurationSeconds: Number(maxCallDurationSeconds),
-        },
-        retryPolicy: {
-          maxRetries: Number(maxRetries),
-          retryDelaySeconds: Number(retryDelaySeconds),
-          retryOn,
-        },
-      };
+      let target = createdCampaign;
+      if (!target) {
+        const payload = {
+          name: name.trim(),
+          description: description.trim(),
+          agentId,
+          templateId: templateId || undefined,
+          providerRef: providerRef || undefined,
+          dryRun,
+          contactGroup: contactGroup.trim() || undefined,
+          tags: contactGroup.trim() ? [contactGroup.trim()] : [],
+          schedule: {
+            timezone,
+            startAt: startAt ? wallClockToUtcIso(startAt, timezone) : null,
+            callingWindows: windowDays.length
+              ? [{ days: windowDays, startTime: windowStart, endTime: windowEnd }]
+              : [],
+          },
+          limits: {
+            maxConcurrentCalls: Number(maxConcurrentCalls),
+            dailySpendLimitUsd: Number(dailySpendLimitUsd),
+            campaignSpendLimitUsd: Number(campaignSpendLimitUsd),
+            maxCallDurationSeconds: Number(maxCallDurationSeconds),
+          },
+          retryPolicy: {
+            maxRetries: Number(maxRetries),
+            retryDelaySeconds: Number(retryDelaySeconds),
+            retryOn,
+          },
+        };
 
-      if (recipientMode === 'contacts') {
-        payload.contactIds = selectedContactIds;
-      } else if (recipientMode === 'import' && importPreview?.validRows?.length) {
-        payload.recipients = importPreview.validRows;
+        if (recipientMode === 'contacts') {
+          payload.contactIds = selectedContactIds;
+        } else if (recipientMode === 'import' && importPreview?.validRows?.length) {
+          payload.recipients = importPreview.validRows;
+        }
+
+        target = await teleCoreApi.createCampaign(payload);
+        setCreatedCampaign(target);
       }
 
-      const created = await teleCoreApi.createCampaign(payload);
       if (startImmediately) {
-        const started = await teleCoreApi.startCampaign(created.campaignId);
+        const started = await teleCoreApi.startCampaign(target.campaignId);
         onCreated(started);
       } else {
-        onCreated(created);
+        onCreated(target);
       }
     } catch (err) {
-      setError(err?.message || 'Failed to create campaign.');
+      setError(
+        createdCampaign
+          ? `Campaign draft was created (${createdCampaign.campaignId}), but starting failed: ${err?.message || 'Unknown error'}`
+          : err?.message || 'Failed to create campaign.',
+      );
     } finally {
       setSubmitting(false);
     }
@@ -397,13 +439,13 @@ const CampaignWizard = ({ agents, contacts, templates, accounts, onClose, onCrea
                 <Input
                   label="Default Country Code"
                   value={defaultCountryCode}
-                  onChange={(e) => setDefaultCountryCode(e.target.value)}
+                  onChange={(e) => { setDefaultCountryCode(e.target.value); setImportPreview(null); }}
                 />
                 <Input
                   label="Assign Group Tag"
                   placeholder="optional"
                   value={contactGroup}
-                  onChange={(e) => setContactGroup(e.target.value)}
+                  onChange={(e) => { setContactGroup(e.target.value); setImportPreview(null); }}
                 />
               </div>
               {importFormat === 'csv' && (
@@ -412,7 +454,7 @@ const CampaignWizard = ({ agents, contacts, templates, accounts, onClose, onCrea
                   <textarea
                     rows={4}
                     value={importContent}
-                    onChange={(e) => setImportContent(e.target.value)}
+                    onChange={(e) => { setImportContent(e.target.value); setImportPreview(null); }}
                     placeholder="name,phone,company,consent&#10;Aarav Sharma,9876543210,Acme,granted"
                     className="w-full rounded-lg border border-border bg-background p-2.5 text-xs font-mono text-foreground"
                   />
