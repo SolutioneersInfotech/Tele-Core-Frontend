@@ -1,8 +1,8 @@
-import React, { useEffect, useState, useCallback } from 'react';
-import { Clock, FileText, AlertCircle, Loader2, X, Lock, Download, Sparkles } from 'lucide-react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
+import { Clock, FileText, AlertCircle, Loader2, X, Lock, Download, Sparkles, Trash2, Volume2 } from 'lucide-react';
 import Sidebar from '../../components/ui/Sidebar';
 import Button from '../../components/ui/Button';
-import { teleCoreApi } from '../../lib/api';
+import { teleCoreApi, getApiBaseUrl } from '../../lib/api';
 
 const DISPOSITIONS = [
   'interested',
@@ -25,6 +25,9 @@ const CallHistory = () => {
   const [selectedSession, setSelectedSession] = useState(null);
   const [selectedTranscript, setSelectedTranscript] = useState(null);
   const [selectedIntel, setSelectedIntel] = useState(null);
+  const [selectedRecording, setSelectedRecording] = useState(null);
+  const [playbackSpeed, setPlaybackSpeed] = useState(1);
+  const audioRef = useRef(null);
   const [detailLoading, setDetailLoading] = useState(false);
 
   const loadSessions = useCallback(async () => {
@@ -50,19 +53,33 @@ const CallHistory = () => {
 
   async function openDetail(session) {
     setSelectedSession(session);
+    setSelectedRecording(null);
+    setPlaybackSpeed(1);
     setDetailLoading(true);
     setError(null);
     try {
-      const [transcript, intel] = await Promise.all([
+      const [transcript, intel, rec] = await Promise.all([
         teleCoreApi.getTranscript(session.voiceSessionId),
         teleCoreApi.getSessionIntelligence(session.voiceSessionId).catch(() => null),
+        teleCoreApi.getSessionRecording(session.voiceSessionId).catch(() => null),
       ]);
       setSelectedTranscript(transcript);
       setSelectedIntel(intel);
+      setSelectedRecording(rec);
     } catch (err) {
       setError(err.message || 'Failed to load call detail.');
     } finally {
       setDetailLoading(false);
+    }
+  }
+
+  async function handleDeleteRecording() {
+    if (!selectedSession) return;
+    try {
+      const deleted = await teleCoreApi.deleteSessionRecording(selectedSession.voiceSessionId);
+      setSelectedRecording(deleted);
+    } catch (err) {
+      setError(err.message || 'Failed to delete recording.');
     }
   }
 
@@ -240,6 +257,62 @@ const CallHistory = () => {
                 <div className="py-8 text-center text-muted-foreground">Loading intelligence &amp; transcript...</div>
               ) : (
                 <div className="overflow-y-auto space-y-4 pr-1">
+                  {selectedRecording && (
+                    <div className="rounded-xl bg-muted/30 border border-border p-4 space-y-2.5 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 font-semibold text-foreground">
+                          <Volume2 className="w-4 h-4 text-primary" />
+                          <span>Call Recording ({selectedRecording.status})</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <select
+                            aria-label="Playback speed"
+                            value={playbackSpeed}
+                            onChange={(e) => {
+                              const spd = Number(e.target.value);
+                              setPlaybackSpeed(spd);
+                              if (audioRef.current) audioRef.current.playbackRate = spd;
+                            }}
+                            className="rounded border border-border bg-background px-2 py-0.5 text-xs"
+                          >
+                            {[0.75, 1, 1.25, 1.5, 2].map((s) => <option key={s} value={s}>{s}x</option>)}
+                          </select>
+                          {selectedRecording.downloadUrl && (
+                            <a
+                              href={`${getApiBaseUrl()}${selectedRecording.downloadUrl}`}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-border hover:bg-muted text-foreground"
+                            >
+                              <Download className="w-3 h-3" /> Download
+                            </a>
+                          )}
+                          {selectedRecording.status === 'available' && (
+                            <button
+                              type="button"
+                              onClick={handleDeleteRecording}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-destructive/40 text-destructive hover:bg-destructive/10"
+                            >
+                              <Trash2 className="w-3 h-3" /> Delete
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      {selectedRecording.playbackUrl && (
+                        <audio
+                          ref={audioRef}
+                          controls
+                          className="w-full h-9"
+                          onLoadedMetadata={(e) => { e.currentTarget.playbackRate = playbackSpeed; }}
+                          src={`${getApiBaseUrl()}${selectedRecording.playbackUrl}`}
+                        />
+                      )}
+                      <p className="text-muted-foreground">
+                        Consent: <strong>{selectedRecording.consentGranted ? 'Granted' : 'Not granted'}</strong>
+                        {selectedRecording.consentEvidence ? ` (${selectedRecording.consentEvidence})` : ''}
+                        {selectedRecording.expiresAt ? ` · Retains until ${new Date(selectedRecording.expiresAt).toLocaleDateString()}` : ''}
+                      </p>
+                    </div>
+                  )}
+
                   {selectedIntel && (
                     <div className="rounded-xl bg-muted/30 border border-border p-4 space-y-3 text-xs">
                       <div className="flex flex-wrap items-center justify-between gap-2">

@@ -3,6 +3,7 @@ import { Settings, AlertCircle, CheckCircle2, Loader2, RefreshCw } from 'lucide-
 import Sidebar from '../../components/ui/Sidebar';
 import Button from '../../components/ui/Button';
 import { teleCoreApi } from '../../lib/api';
+import RecordingSettingsCard from './RecordingSettingsCard';
 
 const AdminSettings = () => {
   const [readiness, setReadiness] = useState(null);
@@ -128,6 +129,9 @@ const AdminSettings = () => {
                   </div>
                 ))}
               </div>
+            </div>
+            <div className="lg:col-span-2">
+              <RecordingSettingsCard />
             </div>
           </div>
         )}
