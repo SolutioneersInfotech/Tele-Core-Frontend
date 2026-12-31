@@ -232,4 +232,13 @@ export const teleCoreApi = {
     apiRequest(`/api/v1/sessions/${encodeURIComponent(id)}/recording/consent`, { method: 'POST', body: payload }),
   deleteSessionRecording: (id) =>
     apiRequest(`/api/v1/sessions/${encodeURIComponent(id)}/recording`, { method: 'DELETE' }),
+
+  // TC-09 Subscriptions, Billing & Usage Ledger
+  getBillingSummary: (period) =>
+    apiRequest(`/api/v1/billing/summary${period ? `?period=${encodeURIComponent(period)}` : ''}`),
+  updateSubscription: (payload) => apiRequest('/api/v1/billing/subscription', { method: 'PUT', body: payload }),
+  cancelSubscription: () => apiRequest('/api/v1/billing/subscription/cancel', { method: 'POST', body: {} }),
+  updateBillingDetails: (payload) => apiRequest('/api/v1/billing/details', { method: 'PUT', body: payload }),
+  createTestCheckout: (payload) => apiRequest('/api/v1/billing/checkout', { method: 'POST', body: payload }),
+  listInvoices: () => apiRequest('/api/v1/billing/invoices'),
 };

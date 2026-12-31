@@ -20,6 +20,7 @@ import InboundCallsPage from "pages/inbound-calls";
 import AnalyticsPage from "pages/analytics";
 import LeadsPage from "pages/leads";
 import DeveloperPage from "pages/developer";
+import BillingPage from "pages/billing";
 import AdminSettings from "pages/admin-settings";
 import UserProfile from "pages/user-profile";
 import NotFound from "pages/NotFound";
@@ -147,6 +148,14 @@ const Routes = () => {
             element={
               <ProtectedRoute>
                 <DeveloperPage mode="api" />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/billing"
+            element={
+              <ProtectedRoute>
+                <BillingPage />
               </ProtectedRoute>
             }
           />
