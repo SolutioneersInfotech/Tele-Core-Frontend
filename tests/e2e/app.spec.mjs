@@ -209,9 +209,20 @@ test('OIDC callback, agent/contact CRUD, guided test call, transcript viewing, a
   await page.goto('/agents');
   await page.getByPlaceholder('e.g. Inbound Lead Qualifier').fill('E2E Qualifier');
   await page.getByPlaceholder(/Describe persona/i).fill('Qualify leads politely.');
+  await page.getByRole('button', { name: /Voice & tone/ }).click();
+  await page.getByLabel('Personality').fill('Friendly');
+  await page.getByRole('button', { name: /Knowledge/ }).click();
+  await page.getByLabel('Variable defaults').fill('company=Acme');
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'guide.html', mimeType: 'text/html', buffer: Buffer.from('<script>bad()</script><p>Returns accepted</p>'),
+  });
+  await expect(page.getByLabel('Source text')).toHaveValue('Returns accepted');
   await page.getByRole('button', { name: 'Create Agent' }).click();
   await expect(page.getByText(/Created agent "E2E Qualifier"/i)).toBeVisible();
 
+  await page.getByRole('button', { name: 'Test saved agent' }).click();
+  await expect(page.getByRole('button', { name: 'Start browser test' })).toBeVisible();
+  await page.getByRole('button', { name: 'Close playground' }).click();
   // Create Contact
   await page.goto('/contacts-management');
   await page.getByPlaceholder('Riya Sharma').fill('Aarav Mehta');
