@@ -275,4 +275,26 @@ export const teleCoreApi = {
     apiRequest(`/api/v1/workflows/executions/${encodeURIComponent(id)}/retry`, { method: 'POST', body: {} }),
   cancelWorkflowExecution: (id) =>
     apiRequest(`/api/v1/workflows/executions/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: {} }),
+
+  // TC-11 Organizations, Teams, RBAC & Audit Logs
+  getRbacRoles: () => apiRequest('/api/v1/rbac/roles'),
+  getMyRbacAccess: () => apiRequest('/api/v1/rbac/me'),
+  getOrgProfile: () => apiRequest('/api/v1/org/profile'),
+  updateOrgProfile: (payload) => apiRequest('/api/v1/org/profile', { method: 'PUT', body: payload }),
+  listOrgMembers: () => apiRequest('/api/v1/org/members'),
+  updateOrgMember: (id, payload) => apiRequest(`/api/v1/org/members/${encodeURIComponent(id)}`, { method: 'PUT', body: payload }),
+  transferOrgOwnership: (targetMemberId) =>
+    apiRequest('/api/v1/org/transfer-ownership', { method: 'POST', body: { targetMemberId } }),
+  listOrgInvitations: () => apiRequest('/api/v1/org/invitations'),
+  createOrgInvitation: (payload) => apiRequest('/api/v1/org/invitations', { method: 'POST', body: payload }),
+  revokeOrgInvitation: (id) => apiRequest(`/api/v1/org/invitations/${encodeURIComponent(id)}/revoke`, { method: 'POST', body: {} }),
+  listTeams: () => apiRequest('/api/v1/teams'),
+  createTeam: (payload) => apiRequest('/api/v1/teams', { method: 'POST', body: payload }),
+  deleteTeam: (id) => apiRequest(`/api/v1/teams/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  listAuditLogs: (params = {}) => {
+    const q = new URLSearchParams();
+    if (params.action) q.set('action', params.action);
+    if (params.resourceType) q.set('resourceType', params.resourceType);
+    return apiRequest(`/api/v1/audit-logs${q.toString() ? `?${q.toString()}` : ''}`);
+  },
 };
