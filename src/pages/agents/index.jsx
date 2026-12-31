@@ -4,7 +4,12 @@ import Sidebar from '../../components/ui/Sidebar';
 import Button from '../../components/ui/Button';
 import { teleCoreApi } from '../../lib/api';
 
+import Knowledge, { Preview } from './Knowledge';
+import Revisions from './Revisions';
+import BrowserTest from '../start-call-campaign/BrowserTest';
+
 const EMPTY_FORM = {
+  personality: '', speakingStyle: '', llmProvider: '', variablesText: '', knowledgeBase: [],
   name: '',
   useCase: 'lead_qualification',
   systemPrompt: '',
@@ -18,6 +23,9 @@ const EMPTY_FORM = {
 };
 
 const AgentsPage = () => {
+  const [step, setStep] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [testId, setTestId] = useState(null);
   const [agents, setAgents] = useState([]);
   const [providers, setProviders] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -48,9 +56,20 @@ const AgentsPage = () => {
     loadData();
   }, []);
 
-  function startEdit(agent) {
+  function startEdit(agent, prior) {
+    if (busy || saving) return;
+    setStep(0);
+    const expectedVersion = agent.version;
+    if (prior) agent = { ...agent, ...prior };
+    window.scrollTo(0, 0);
     setEditingId(agent.agentId);
     setForm({
+      expectedVersion,
+      personality: agent.personality || '',
+      speakingStyle: agent.speakingStyle || '',
+      llmProvider: agent.llmProvider || '',
+      knowledgeBase: agent.knowledgeBase || [],
+      variablesText: Object.entries(agent.variables || {}).map(([k, v]) => k + '=' + v).join('\n'),
       name: agent.name || '',
       useCase: agent.useCase || 'lead_qualification',
       systemPrompt: agent.systemPrompt || '',
@@ -58,26 +77,49 @@ const AgentsPage = () => {
       language: agent.language || 'en-IN',
       ttsProvider: agent.ttsProvider || 'google',
       voiceId: agent.voiceId || '',
-      modelTier: agent.modelTier || 'wavenet',
+      modelTier: agent.modelTier || '',
       objectivesText: (agent.objectives || []).join('\n'),
       maxTurns: agent.maxTurns || 12,
     });
-    setSuccess(null);
+    setSuccess(prior ? 'Review version ' + prior.version + ' and save to restore it as a new version.' : null);
     setError(null);
   }
 
   function resetForm() {
+    setStep(0);
     setEditingId(null);
     setForm(EMPTY_FORM);
   }
 
   async function handleSubmit(e) {
     e.preventDefault();
+    if (busy || saving) return;
+    if (!form.name.trim() || !form.systemPrompt.trim()) {
+      setStep(0);
+      return setError('Enter an agent name and system prompt.');
+    }
+    const variables = Object.create(null);
+    for (const line of form.variablesText.split('\n').filter(s => s.trim())) {
+      const at = line.indexOf('=');
+      const name = line.slice(0, at).trim();
+      if (at < 1 || !/^[A-Za-z][A-Za-z0-9_]{0,47}$/.test(name) || Object.hasOwn(variables, name)) {
+        setStep(2);
+        return setError('Use one unique variable per line, such as company=Acme.');
+      }
+      variables[name] = line.slice(at + 1);
+    }
+    if (form.knowledgeBase.some(s => !s.title.trim() || !s.text.trim())) {
+      setStep(2);
+      return setError('Enter a title and text for each source or remove empty sources.');
+    }
     setSaving(true);
     setError(null);
     setSuccess(null);
 
     const payload = {
+      expectedVersion: form.expectedVersion,
+      personality: form.personality, speakingStyle: form.speakingStyle, llmProvider: form.llmProvider,
+      variables, knowledgeBase: form.knowledgeBase,
       name: form.name.trim(),
       useCase: form.useCase,
       systemPrompt: form.systemPrompt.trim(),
@@ -93,6 +135,10 @@ const AgentsPage = () => {
       maxTurns: Number(form.maxTurns) || 12,
     };
 
+    if (new Blob([JSON.stringify(payload)]).size > 64000) {
+      setSaving(false);
+      return setError('Shorten the agent configuration to fit the 64 KB limit.');
+    }
     try {
       if (editingId) {
         const updated = await teleCoreApi.updateAgent(editingId, payload);
@@ -137,7 +183,7 @@ const AgentsPage = () => {
             </p>
           </div>
           {editingId && (
-            <Button variant="outline" onClick={resetForm}>
+            <Button variant="outline" disabled={busy || saving} onClick={resetForm}>
               Cancel Edit
             </Button>
           )}
@@ -164,6 +210,15 @@ const AgentsPage = () => {
               <span>{editingId ? 'Edit Agent' : 'Create AI Agent'}</span>
             </h2>
 
+            <fieldset disabled={busy || saving} className="space-y-4 min-w-0">
+            <div className="flex flex-wrap gap-2">
+              {['Basics', 'Voice & tone', 'Knowledge'].map((name, i) =>
+                <button key={name} type="button" aria-pressed={i === step} onClick={() => setStep(i)}
+                  className={'rounded-lg px-3 py-2 text-sm ' + (i === step ? 'bg-primary text-primary-foreground' : 'bg-muted')}>
+                  {i + 1}. {name}
+                </button>)}
+            </div>
+            {step === 0 && <>
             <div>
               <label className="block text-xs font-medium text-muted-foreground mb-1">Agent Name *</label>
               <input
@@ -204,41 +259,6 @@ const AgentsPage = () => {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">TTS Provider</label>
-                <select
-                  value={form.ttsProvider}
-                  onChange={(e) => setForm({ ...form, ttsProvider: e.target.value })}
-                  className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground"
-                >
-                  <option value="google">Google Cloud (Default)</option>
-                  <option value="sarvam">Sarvam AI Bulbul v4 Flash</option>
-                  <option value="elevenlabs" disabled={!elevenEnabled}>
-                    ElevenLabs {elevenEnabled ? '(Enabled)' : '(Disabled)'}
-                  </option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">Voice / Speaker ID</label>
-                <input
-                  value={form.voiceId}
-                  onChange={(e) => setForm({ ...form, voiceId: e.target.value })}
-                  placeholder={form.ttsProvider === 'sarvam' ? 'e.g. anushka' : 'e.g. en-IN-Wavenet-C'}
-                  className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Opening Greeting</label>
-              <input
-                value={form.greeting}
-                onChange={(e) => setForm({ ...form, greeting: e.target.value })}
-                className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground"
-              />
-            </div>
-
             <div>
               <label className="block text-xs font-medium text-muted-foreground mb-1">System Prompt *</label>
               <textarea
@@ -261,7 +281,75 @@ const AgentsPage = () => {
               />
             </div>
 
-            <Button type="submit" variant="default" className="w-full" disabled={saving}>
+            <label className="block text-sm">Language model
+              <select className="block w-full rounded-lg border bg-background p-2" value={form.llmProvider}
+                onChange={e => setForm({ ...form, llmProvider: e.target.value })}>
+                <option value="">Server default</option><option value="gemini">Gemini</option>
+                <option value="openai">OpenAI</option><option value="compatible">OpenAI compatible</option>
+              </select>
+            </label>
+            </>}
+            {step === 1 && <>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-muted-foreground mb-1">TTS Provider</label>
+                <select
+                  value={form.ttsProvider}
+                  onChange={(e) => setForm({ ...form, ttsProvider: e.target.value, voiceId: '' })}
+                  className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground"
+                >
+                  <option value="google">Google Cloud (Default)</option>
+                  <option value="sarvam">Sarvam AI Bulbul v4 Flash</option>
+                  <option value="elevenlabs" disabled={!elevenEnabled}>
+                    ElevenLabs {elevenEnabled ? '(Enabled)' : '(Disabled)'}
+                  </option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-muted-foreground mb-1">Voice / Speaker ID</label>
+                <input
+                  list="voices" value={form.voiceId}
+                  onChange={(e) => setForm({ ...form, voiceId: e.target.value })}
+                  placeholder={form.ttsProvider === 'sarvam' ? 'e.g. anushka' : 'e.g. en-IN-Wavenet-C'}
+                  className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-muted-foreground mb-1">Opening Greeting</label>
+              <input
+                value={form.greeting}
+                onChange={(e) => setForm({ ...form, greeting: e.target.value })}
+                className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground"
+              />
+            </div>
+
+            <datalist id="voices">
+              {form.ttsProvider === 'sarvam' && <option value="anushka" />}
+              {form.ttsProvider === 'google' && form.language !== 'hinglish' &&
+                ['A', 'B', 'C'].map(id => <option key={id} value={form.language + '-Wavenet-' + id} />)}
+            </datalist>
+            <Preview form={form} />
+            {['personality', 'speakingStyle'].map(key => <label key={key} className="block text-sm">
+              {key === 'personality' ? 'Personality' : 'Speaking style'}
+              <input className="block w-full rounded-lg border bg-background p-2" maxLength={500}
+                placeholder={key === 'personality' ? 'Warm and curious' : 'Short sentences, one question at a time'}
+                value={form[key]} onChange={e => setForm({ ...form, [key]: e.target.value })} />
+            </label>)}
+            </>}
+            {step === 2 && <>
+              <label className="block text-sm">Variable defaults
+                <textarea className="block w-full rounded-lg border bg-background p-2" placeholder="company=Acme"
+                  value={form.variablesText} onChange={e => setForm({ ...form, variablesText: e.target.value })} />
+              </label>
+              <p className="text-xs text-muted-foreground">Use {'{{company}}'} in the prompt or greeting. Enter one name=value per line. Keep secrets out of agent settings.</p>
+              <Knowledge items={form.knowledgeBase} busy={busy} setBusy={setBusy}
+                change={knowledgeBase => setForm(old => ({ ...old, knowledgeBase }))} />
+            </>}
+            {step < 2 && <button type="button" className="text-primary text-sm font-medium" onClick={() => setStep(step + 1)}>Continue →</button>}
+            </fieldset>
+            <Button type="submit" variant="default" className="w-full" disabled={saving || busy}>
               {saving ? 'Saving...' : editingId ? 'Update Agent (New Version)' : 'Create Agent'}
             </Button>
           </form>
@@ -306,7 +394,7 @@ const AgentsPage = () => {
                       </button>
                       <button
                         type="button"
-                        onClick={() => handleDelete(agent.agentId)}
+                        disabled={saving || busy} onClick={() => handleDelete(agent.agentId)}
                         className="p-2 rounded-lg border border-border hover:bg-destructive/10 text-destructive"
                         aria-label={`Delete ${agent.name}`}
                       >
@@ -315,6 +403,12 @@ const AgentsPage = () => {
                     </div>
                   </div>
                   <p className="text-sm text-muted-foreground line-clamp-2">{agent.systemPrompt}</p>
+                  <Revisions key={agent.version} agent={agent} restore={prior => startEdit(agent, prior)} />
+                  {agent.status !== 'archived' && <button type="button" className="text-sm text-primary"
+                    onClick={() => setTestId(testId === agent.agentId ? null : agent.agentId)}>
+                    {testId === agent.agentId ? 'Close playground' : 'Test saved agent'}
+                  </button>}
+                  {testId === agent.agentId && <BrowserTest key={'test-' + agent.version} agents={[agent]} />}
                 </div>
               ))
             )}
