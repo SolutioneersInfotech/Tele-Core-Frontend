@@ -135,8 +135,8 @@ const StartCallGuidedWorkflow = () => {
     setRefreshing(true);
     try {
       setError(null);
-      const sess = await teleCoreApi.getSession(sessionId);
-      setActiveSession(prev => prev?.voiceSessionId === sessionId && prev.status !== 'ended' ? sess : prev);
+      const sess = await teleCoreApi.getSession(sessionId, true);
+      setActiveSession(prev => prev?.voiceSessionId === sessionId && (prev.status !== 'ended' || sess.status === 'ended') ? sess : prev);
     } catch (err) {
       setError(err.message || 'Failed to refresh session.');
     } finally {
@@ -320,6 +320,9 @@ const StartCallGuidedWorkflow = () => {
                 </p>
               ) : (
                 <div className="space-y-4">
+                  {activeSession.carrier && <p className="text-sm">Carrier · {activeSession.carrier} · {activeSession.carrierCost
+                    ? [activeSession.carrierCost.amount, activeSession.carrierCost.currency || 'account units'].join(' ')
+                    : 'Cost unavailable. Refresh after the call to check.'}</p>}
                   <div className="grid grid-cols-2 gap-3 text-xs bg-muted/40 p-3 rounded-lg">
                     <div>
                       <span className="text-muted-foreground">Session ID:</span>

@@ -252,6 +252,11 @@ test('OIDC callback, agent/contact CRUD, guided test call, transcript viewing, a
   await page.getByRole('button', { name: 'Phone call', exact: true }).click();
   await expect(page.getByText('No Telephony Provider configured')).toBeVisible();
   await expect(page.getByRole('button', { name: /Initiate Permitted Test Call/i })).toBeDisabled();
+  await page.getByLabel('Telephony provider').selectOption('exotel');
+  await expect(page.getByLabel('Hosted flow ID')).toBeVisible();
+  await page.getByLabel('Telephony provider').selectOption('plivo');
+  await expect(page.getByLabel('Auth ID')).toBeVisible();
+  await page.getByLabel('Telephony provider').selectOption('twilio');
   await page.getByLabel('Account SID', { exact: true }).fill('AC' + 'a'.repeat(32));
   await page.getByLabel(/Auth Token/).fill('b'.repeat(32));
   await page.getByLabel(/Voice-enabled Twilio number/).fill('+15005550006');

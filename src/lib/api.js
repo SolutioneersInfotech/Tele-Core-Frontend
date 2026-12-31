@@ -100,7 +100,7 @@ export const teleCoreApi = {
   },
   createBrowserSession: (body) => apiRequest('/api/v1/sessions', { method: 'POST', body }),
   streamCredentials: (id) => apiRequest(`/api/v1/sessions/${encodeURIComponent(id)}/credentials`, { method: 'POST' }),
-  getSession: (id) => apiRequest(`/api/v1/sessions/${encodeURIComponent(id)}`),
+  getSession: (id, cost = false) => apiRequest(`/api/v1/sessions/${encodeURIComponent(id)}${cost ? "?refreshCost=1" : ""}`),
   getTranscript: (id) => apiRequest(`/api/v1/sessions/${encodeURIComponent(id)}/transcript`),
   terminateSession: (id) => apiRequest(`/api/v1/sessions/${encodeURIComponent(id)}/terminate`, { method: 'POST' }),
   initiateTestCall: (payload, idempotencyKey) =>
