@@ -17,7 +17,7 @@ const fields = [
   ['apiSecret', 'API Key Secret · required with API Key SID', 'Key secret', false],
 ];
 
-function request(action, body) {
+async function request(action, body) {
   const base = new URL(getApiBaseUrl());
   if (base.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(base.hostname)) {
     throw new Error('A secure API connection is required.');
