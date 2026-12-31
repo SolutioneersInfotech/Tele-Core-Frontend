@@ -297,4 +297,9 @@ export const teleCoreApi = {
     if (params.resourceType) q.set('resourceType', params.resourceType);
     return apiRequest(`/api/v1/audit-logs${q.toString() ? `?${q.toString()}` : ''}`);
   },
+
+  // TC-12 Observability, System Health & Privacy Controls
+  getSystemHealthDetails: () => apiRequest('/api/v1/system/health-details'),
+  exportPrivacyData: () => apiRequest('/api/v1/privacy/export', { method: 'POST', body: {} }),
+  deletePrivacyData: (confirm) => apiRequest('/api/v1/privacy/delete', { method: 'POST', body: { confirm } }),
 };
