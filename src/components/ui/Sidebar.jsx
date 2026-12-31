@@ -9,6 +9,7 @@ const NAV_GROUPS = [
     label: 'Overview',
     items: [
       { id: 'dashboard', label: 'Dashboard', path: '/dashboard', icon: 'BarChart3' },
+      { id: 'analytics', label: 'Analytics', path: '/analytics', icon: 'TrendingUp' },
     ],
   },
   {
@@ -21,6 +22,14 @@ const NAV_GROUPS = [
       { id: 'guided-call', label: 'Test & Outbound Call', path: '/start-call-campaign', icon: 'Phone' },
       { id: 'campaigns', label: 'Campaigns', path: '/campaigns', icon: 'Megaphone' },
       { id: 'history', label: 'Call History', path: '/call-history', icon: 'Clock' },
+    ],
+  },
+  {
+    id: 'intelligence',
+    label: 'Customer Intelligence',
+    items: [
+      { id: 'leads', label: 'Leads', path: '/leads', icon: 'Target' },
+      { id: 'follow-ups', label: 'Follow-ups', path: '/follow-ups', icon: 'CalendarClock' },
     ],
   },
   {

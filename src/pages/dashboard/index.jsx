@@ -7,15 +7,27 @@ import { teleCoreApi } from '../../lib/api';
 
 const Dashboard = () => {
   const [summary, setSummary] = useState(null);
+  const [analytics, setAnalytics] = useState(null);
+  const [rangeDays, setRangeDays] = useState('30');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
   useEffect(() => {
     let active = true;
     (async () => {
+      setLoading(true);
       try {
-        const data = await teleCoreApi.getDashboardSummary();
-        if (active) setSummary(data);
+        const dateFrom = rangeDays !== 'all'
+          ? new Date(Date.now() - Number(rangeDays) * 86400000).toISOString()
+          : undefined;
+        const [data, analyticsData] = await Promise.all([
+          teleCoreApi.getDashboardSummary(),
+          teleCoreApi.getAnalytics({ dateFrom }).catch(() => null),
+        ]);
+        if (active) {
+          setSummary(data);
+          setAnalytics(analyticsData);
+        }
       } catch (err) {
         if (active) setError(err.message || 'Failed to load dashboard summary.');
       } finally {
@@ -25,7 +37,7 @@ const Dashboard = () => {
     return () => {
       active = false;
     };
-  }, []);
+  }, [rangeDays]);
 
   const metrics = summary?.metrics || {};
   const usage = summary?.usage || {};
@@ -43,13 +55,31 @@ const Dashboard = () => {
               Recent voice sessions, provider availability and usage.
             </p>
           </div>
-          <Link to="/start-call-campaign">
-            <Button variant="default" className="gap-2">
-              <Phone className="w-4 h-4" />
-              <span>Phone call & setup</span>
-              <ArrowRight className="w-4 h-4" />
-            </Button>
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Date range"
+              value={rangeDays}
+              onChange={(e) => setRangeDays(e.target.value)}
+              className="rounded-lg border border-border bg-card px-3 py-2 text-xs text-foreground"
+            >
+              <option value="7">Last 7 days</option>
+              <option value="30">Last 30 days</option>
+              <option value="all">All time</option>
+            </select>
+            <Link to="/analytics">
+              <Button variant="outline" size="sm">Analytics</Button>
+            </Link>
+            <Link to="/campaigns">
+              <Button variant="outline" size="sm">Campaigns</Button>
+            </Link>
+            <Link to="/start-call-campaign">
+              <Button variant="default" className="gap-2">
+                <Phone className="w-4 h-4" />
+                <span>Phone call & setup</span>
+                <ArrowRight className="w-4 h-4" />
+              </Button>
+            </Link>
+          </div>
         </div>
 
         {error && (
@@ -69,10 +99,10 @@ const Dashboard = () => {
             {/* Real Metrics */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               {[
-                { label: 'Total Calls', value: metrics.totalCalls ?? 0, icon: Phone },
-                { label: 'Completed Calls', value: metrics.completedCalls ?? 0, icon: PhoneCall },
-                { label: 'Completion Rate', value: `${metrics.successRate ?? 0}%`, icon: Target },
-                { label: 'Avg Duration', value: `${metrics.avgDurationSeconds ?? 0}s`, icon: Clock },
+                { label: 'Total Calls', value: analytics?.summary?.callsAttempted ?? metrics.totalCalls ?? 0, icon: Phone },
+                { label: 'Completed Calls', value: analytics?.summary?.callsCompleted ?? metrics.completedCalls ?? 0, icon: PhoneCall },
+                { label: 'Qualified Leads', value: analytics?.summary?.qualifiedLeads ?? 0, icon: Target },
+                { label: 'Avg Duration', value: `${analytics?.summary?.avgConnectedDurationSeconds ?? metrics.avgDurationSeconds ?? 0}s`, icon: Clock },
               ].map((card) => {
                 const IconComp = card.icon;
                 return (

@@ -16,6 +16,8 @@ import CallHistory from "pages/call-history";
 import CallTemplates from "pages/call-templates";
 import ContactsManagement from "pages/contacts-management";
 import CampaignsPage from "pages/campaigns";
+import AnalyticsPage from "pages/analytics";
+import LeadsPage from "pages/leads";
 import AdminSettings from "pages/admin-settings";
 import UserProfile from "pages/user-profile";
 import NotFound from "pages/NotFound";
@@ -39,6 +41,30 @@ const Routes = () => {
             element={
               <ProtectedRoute>
                 <Dashboard />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/analytics"
+            element={
+              <ProtectedRoute>
+                <AnalyticsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/leads"
+            element={
+              <ProtectedRoute>
+                <LeadsPage mode="leads" />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/follow-ups"
+            element={
+              <ProtectedRoute>
+                <LeadsPage mode="follow-ups" />
               </ProtectedRoute>
             }
           />

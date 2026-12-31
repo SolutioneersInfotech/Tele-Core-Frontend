@@ -161,4 +161,37 @@ export const teleCoreApi = {
     if (!res.ok) throw new ApiError(res.status, 'export_failed', 'Failed to export campaign CSV');
     return res.text();
   },
+
+  // TC-05 Call Intelligence, Analytics, Leads & Follow-ups
+  getSessionIntelligence: (id) => apiRequest(`/api/v1/sessions/${encodeURIComponent(id)}/intelligence`),
+  updateSessionIntelligence: (id, payload) =>
+    apiRequest(`/api/v1/sessions/${encodeURIComponent(id)}/intelligence`, { method: 'PUT', body: payload }),
+  exportCallHistoryCsv: async (params = {}) => {
+    const qs = new URLSearchParams(
+      Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== ''),
+    ).toString();
+    const token = await getValidAccessToken(fetch);
+    const res = await fetch(`${getApiBaseUrl()}/api/v1/sessions/export.csv${qs ? `?${qs}` : ''}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) throw new ApiError(res.status, 'export_failed', 'Failed to export call history CSV');
+    return res.text();
+  },
+  getAnalytics: (params = {}) => {
+    const qs = new URLSearchParams(
+      Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== ''),
+    ).toString();
+    return apiRequest(`/api/v1/analytics${qs ? `?${qs}` : ''}`);
+  },
+  listLeads: (params = {}) => {
+    const qs = new URLSearchParams(
+      Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== ''),
+    ).toString();
+    return apiRequest(`/api/v1/leads${qs ? `?${qs}` : ''}`);
+  },
+  getLead: (id) => apiRequest(`/api/v1/leads/${encodeURIComponent(id)}`),
+  updateLead: (id, payload) => apiRequest(`/api/v1/leads/${encodeURIComponent(id)}`, { method: 'PUT', body: payload }),
+  addLeadNote: (id, text) => apiRequest(`/api/v1/leads/${encodeURIComponent(id)}/notes`, { method: 'POST', body: { text } }),
+  listFollowUps: (includeCompleted = false) =>
+    apiRequest(`/api/v1/follow-ups${includeCompleted ? '?includeCompleted=true' : ''}`),
 };
