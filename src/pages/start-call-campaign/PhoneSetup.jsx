@@ -4,6 +4,11 @@ import { apiRequest, getApiBaseUrl } from '../../lib/api';
 const tabKey = 'telecore.phone.reference';
 const button = 'rounded-lg bg-primary text-primary-foreground px-4 py-2 text-sm font-semibold disabled:opacity-50';
 const link = 'text-sm font-semibold text-primary underline';
+const names = { twilio: 'Twilio', plivo: 'Plivo', exotel: 'Exotel' };
+const carrierFields = {
+  plivo: [['accountSid','Auth ID','Plivo Auth ID',true],['authToken','Auth Token','Plivo token',true],['from','Approved caller number','+1…',true]],
+  exotel: [['accountSid','Account SID','Exotel SID',true],['apiKey','API key','Exotel key',true],['authToken','API token','Exotel token',true],['from','ExoPhone','Caller ID',true],['flowId','Hosted flow ID','App ID',true]],
+};
 const fields = [
   ['accountSid', 'Account SID', 'AC…', true],
   ['authToken', 'Auth Token · required for signed callbacks', 'Twilio Auth Token', true],
@@ -25,6 +30,10 @@ function tabRef() {
 }
 
 export default function PhoneSetup({ onChange, locked }) {
+  const [provider, choose] = useState('twilio');
+  const [accounts, list] = useState([]);
+  const [notice, inform] = useState('');
+  const [mode, remember] = useState('memory');
   const [status, setStatus] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -33,6 +42,8 @@ export default function PhoneSetup({ onChange, locked }) {
 
   function apply(next) {
     setStatus(next);
+    inform('');
+    remember('memory');
     setEditing(false);
     onChange(next.configured ? next : null);
   }
@@ -58,11 +69,30 @@ export default function PhoneSetup({ onChange, locked }) {
     return () => { active = false; };
   }, [retry]);
 
+  useEffect(() => {
+    let active = true;
+    request('accounts', {}).then(data => { if (active) list(data.accounts || []); }).catch(() => { if (active) list([]); });
+    return () => { active = false; };
+  }, [status]);
+
+  async function check() {
+    setBusy(true);
+    inform('');
+    setError('');
+    try {
+      const result = await request('check', { ref:status.ref });
+      inform(!result.configured ? 'Reconnect this account.' : result.callbackReady
+        ? (result.mode === 'server' ? 'Server settings present.' : 'Provider credentials verified.') + ' HTTPS callback URL configured. No call placed.'
+        : 'Ask your administrator to configure the public HTTPS callback URL.');
+    } catch { setError('Check credentials and provider permissions before calling.'); }
+    finally { setBusy(false); }
+  }
+
   async function submit(event) {
     event.preventDefault();
     const form = event.currentTarget;
     const values = Object.fromEntries(new FormData(form));
-    if (Boolean(values.apiKey) !== Boolean(values.apiSecret)) {
+    if (provider === 'twilio' && Boolean(values.apiKey) !== Boolean(values.apiSecret)) {
       setError('Enter both API key fields or leave both empty.');
       return;
     }
@@ -70,9 +100,9 @@ export default function PhoneSetup({ onChange, locked }) {
     setError('');
     form.reset();
     try {
-      const next = await request('connect', { ...values, provider: 'twilio' });
+      const next = await request('connect', { ...values, provider });
       try {
-        if (next.mode === 'tab') sessionStorage.setItem(tabKey, next.ref);
+        if (next.mode === 'tab' || (next.mode === 'database' && next.ref)) sessionStorage.setItem(tabKey, next.ref);
         else sessionStorage.removeItem(tabKey);
       } catch {
         setError('Browser storage is unavailable. This temporary connection lasts until you leave this screen.');
@@ -101,35 +131,52 @@ export default function PhoneSetup({ onChange, locked }) {
   return <section className="bg-card border border-border rounded-xl p-5 space-y-3">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <h2 className="font-semibold" role="status">{status.configured
-        ? 'Twilio · ' + (status.masked || 'Server connection') : 'No Telephony Provider configured'}</h2>
+        ? (names[status.provider] || 'Twilio') + ' · ' + (status.masked || 'Server connection') : 'No Telephony Provider configured'}</h2>
       {status.configured && !editing && <div className="flex gap-4">
+        <button className={link} disabled={locked || busy} onClick={check}>Check connection</button>
         <button className={link} disabled={locked || busy} onClick={() => { setEditing(true); onChange(null); }}>Change connection</button>
         {status.mode !== 'server' && <button className={link} disabled={locked || busy} onClick={disconnect}>
           {status.mode === 'database' ? 'Delete saved connection' : 'Disconnect'}</button>}
       </div>}
     </div>
+    {notice && <p role="status" className="text-sm">{notice}</p>}
+    {accounts.filter(a => !status.configured || a.ref !== status.ref).map(a =>
+      <button type="button" key={a.ref || 'default'} disabled={busy || locked} className={link + ' mr-4'} onClick={() => {
+        try { if (a.ref) sessionStorage.setItem(tabKey,a.ref); else sessionStorage.removeItem(tabKey); } catch { /* current screen only */ }
+        setError('');
+        apply(a);
+      }}>Use {a.label || 'default'} · {names[a.provider]} {a.masked}</button>)}
+    {status.configured && status.provider === 'exotel' && <p className="text-sm">Exotel runs your hosted flow. The selected agent and transcript are not linked to this flow.</p>}
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     {status.configured && !editing ? <p className="text-sm text-muted-foreground">
-      {status.ref ? 'Temporary connection · up to 30 minutes.' : 'Ready for phone calls.'} Test calls dial real numbers and may incur charges.
+      {['tab','memory'].includes(status.mode) ? 'Temporary connection · up to 30 minutes.' : 'Connection selected.'} Test calls dial real numbers and may incur charges.
     </p> : <form method="post" autoComplete="off" onSubmit={submit} className="space-y-4">
-      <p className="text-sm text-muted-foreground">Open the <a className={link} href="https://console.twilio.com/" target="_blank" rel="noreferrer">Twilio Console</a> and copy your account details. Use your Twilio number as the caller. Verify the destination separately on trial accounts.</p>
-      <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {fields.map(([name, label, hint, required]) => <label key={name} className="text-sm font-medium">{label}
-          <input required={required} name={name} autoComplete="off" spellCheck={false} maxLength={64}
-            type={['apiSecret','authToken'].includes(name) ? 'password' : 'text'} placeholder={hint}
+      <label className="block text-sm font-medium">Telephony provider
+        <select className="ml-3 rounded-lg border p-2 bg-background" disabled={busy} value={provider} onChange={e=>{ choose(e.target.value); remember('memory'); setError(''); }}>
+          {Object.entries(names).map(([id,label])=><option value={id} key={id}>{label}</option>)}
+        </select>
+      </label>
+      {provider === 'twilio' ? <p className="text-sm text-muted-foreground">Open the <a className={link} href="https://console.twilio.com/" target="_blank" rel="noreferrer">Twilio Console</a> and copy your account details. Use your Twilio number as the caller. Verify the destination separately on trial accounts.</p> :
+        <p className="text-sm">{provider === 'exotel' ? 'Enter Exotel API credentials and an existing hosted flow. This flow controls the conversation.' : 'Use Plivo Voice credentials and a caller ID approved for your destination.'} Verification checks account access only.</p>}
+      <fieldset key={provider} disabled={busy} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+         {provider === 'exotel' && <label>Region<select name="region"><option value="in">India</option><option value="sg">Singapore</option></select></label>}
+        {(carrierFields[provider] || fields).map(([name, label, hint, required]) => <label key={name} className="text-sm font-medium">{label}
+          <input required={required} name={name} autoComplete="off" spellCheck={false} maxLength={160}
+            type={['apiSecret','authToken','apiKey'].includes(name) ? 'password' : 'text'} placeholder={hint}
             className="mt-1 block w-full rounded-lg border border-border bg-background px-3 py-2 text-sm" />
         </label>)}
         <label className="text-sm font-medium">Remember connection
-          <select name="mode" className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm">
+          <select name="mode" value={mode} onChange={e=>remember(e.target.value)} className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm">
             <option value="memory">This screen · up to 30 min</option>
             <option value="tab">This tab · up to 30 min</option>
             <option value="database">My account · until removed</option>
           </select>
         </label>
+        {mode === 'database' && <label className="text-sm">Connection name<input className="block rounded-lg border p-2 bg-background" required name="label" maxLength={40} placeholder="Support line" /></label>}
       </fieldset>
-      <p className="text-xs text-muted-foreground">Credentials are encrypted on the server. Temporary credentials expire after 30 minutes. This tab stores only a reference. A temporary connection overrides your saved connection. Active calls keep an encrypted verification token through the call limit plus one hour.</p>
+      <p className="text-xs text-muted-foreground">Credentials are encrypted on the server. Temporary credentials expire after 30 minutes. This tab stores only a reference. A temporary connection overrides your saved connection. Active calls keep encrypted callback credentials through the call limit plus one hour.</p>
       <div className="flex gap-4">
-        <button className={button} disabled={busy || locked}>{busy ? 'Verifying…' : 'Verify and connect Twilio'}</button>
+        <button className={button} disabled={busy || locked}>{busy ? 'Verifying…' : 'Verify and connect ' + names[provider]}</button>
         {editing && <button type="button" className={link} disabled={busy} onClick={() => { setError(''); apply(status); }}>Cancel</button>}
       </div>
     </form>}
