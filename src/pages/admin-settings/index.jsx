@@ -58,9 +58,6 @@ const AdminSettings = () => {
           <div role="alert" className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
             <AlertCircle className="w-4 h-4 flex-shrink-0" />
             <span>{error}</span>
-            <div className="lg:col-span-2">
-              <RecordingSettingsCard />
-            </div>
           </div>
         )}
 
