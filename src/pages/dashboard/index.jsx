@@ -129,7 +129,10 @@ const Dashboard = () => {
                     { name: 'Google Cloud TTS (Default)', ok: providers.tts?.google?.configured },
                     { name: 'Sarvam AI Bulbul v4 Flash', ok: providers.tts?.sarvam?.configured },
                     { name: 'ElevenLabs TTS', ok: providers.tts?.elevenlabs?.configured, disabled: !providers.tts?.elevenlabs?.enabled },
-                    { name: 'Phone calls · Twilio', ok: providers.telephony?.twilioConfigured },
+                    ...['Twilio','Plivo','Exotel'].map(name => ({
+                      name: 'Phone calls · ' + name,
+                      ok: providers.telephony?.connected?.includes(name.toLowerCase()) ?? (name === 'Twilio' && providers.telephony?.twilioConfigured),
+                    })),
                     { name: 'Gemini LLM', ok: providers.llm?.geminiConfigured },
                   ].map((p) => (
                     <div key={p.name} className="flex items-center justify-between py-1.5 border-b border-border last:border-0">
@@ -172,6 +175,7 @@ const Dashboard = () => {
                         <th className="py-2 pr-4">To</th>
                         <th className="py-2 pr-4">Status</th>
                         <th className="py-2 pr-4">Duration</th>
+                        <th className="py-2 pr-4">Carrier cost</th>
                         <th className="py-2">Created</th>
                       </tr>
                     </thead>
@@ -182,6 +186,7 @@ const Dashboard = () => {
                           <td className="py-2.5 pr-4">{call.toNumber || 'Browser test'}</td>
                           <td className="py-2.5 pr-4">{call.callStatus}</td>
                           <td className="py-2.5 pr-4">{call.durationSeconds}s</td>
+                          <td className="py-2.5 pr-4">{call.carrierCost ? [call.carrierCost.amount,call.carrierCost.currency || 'account units'].join(' ') : '—'}</td>
                           <td className="py-2.5 text-muted-foreground text-xs">
                             {new Date(call.createdAt).toLocaleString()}
                           </td>
