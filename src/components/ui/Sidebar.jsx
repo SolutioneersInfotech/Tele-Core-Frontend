@@ -128,14 +128,17 @@ const Sidebar = () => {
             return (
               <div key={group.id} className="space-y-1">
                 {!isCollapsed && (
-                  <button
-                    type="button"
-                    onClick={() => toggleGroup(group.id)}
-                    className="w-full flex items-center justify-between px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground"
-                  >
+                  <div className="w-full flex items-center justify-between px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                     <span>{group.label}</span>
-                    <Icon name={groupClosed ? 'ChevronRight' : 'ChevronDown'} size={13} />
-                  </button>
+                    <button
+                      type="button"
+                      aria-label={groupClosed ? 'Expand section' : 'Collapse section'}
+                      onClick={() => toggleGroup(group.id)}
+                      className="p-0.5 rounded hover:bg-muted hover:text-foreground"
+                    >
+                      <Icon name={groupClosed ? 'ChevronRight' : 'ChevronDown'} size={13} />
+                    </button>
+                  </div>
                 )}
                 {!groupClosed &&
                   group.items.map((item) => {
