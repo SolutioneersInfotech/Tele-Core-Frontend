@@ -51,12 +51,21 @@ const OrganizationPage = () => {
       setDefaultVisibility(p?.defaultVisibility || 'organization');
 
       const perms = new Set(me?.permissions || []);
+      const sectionErrors = [];
+      const safeFetch = (fn, label) =>
+        fn().catch((err) => {
+          sectionErrors.push(`${label}: ${err?.message || 'failed to load'}`);
+          return { items: [] };
+        });
       const [mRes, iRes, tRes, aRes] = await Promise.all([
-        perms.has('team:read') ? teleCoreApi.listOrgMembers().catch(() => ({ items: [] })) : { items: [] },
-        perms.has('team:read') ? teleCoreApi.listOrgInvitations().catch(() => ({ items: [] })) : { items: [] },
-        perms.has('team:read') ? teleCoreApi.listTeams().catch(() => ({ items: [] })) : { items: [] },
-        perms.has('audit_logs:read') ? teleCoreApi.listAuditLogs().catch(() => ({ items: [] })) : { items: [] },
+        perms.has('team:read') ? safeFetch(() => teleCoreApi.listOrgMembers(), 'Members') : { items: [] },
+        perms.has('team:read') ? safeFetch(() => teleCoreApi.listOrgInvitations(), 'Invitations') : { items: [] },
+        perms.has('team:read') ? safeFetch(() => teleCoreApi.listTeams(), 'Teams') : { items: [] },
+        perms.has('audit_logs:read') ? safeFetch(() => teleCoreApi.listAuditLogs(), 'Audit logs') : { items: [] },
       ]);
+      if (sectionErrors.length > 0) {
+        setError(`Some sections failed to load — ${sectionErrors.join('; ')}`);
+      }
       setMembers(mRes?.items || []);
       setInvitations(iRes?.items || []);
       setTeams(tRes?.items || []);
