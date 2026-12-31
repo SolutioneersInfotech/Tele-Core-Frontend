@@ -221,4 +221,15 @@ export const teleCoreApi = {
   deleteInboundNumber: (id) => apiRequest(`/api/v1/inbound/numbers/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   simulateInboundCall: (payload) => apiRequest('/api/v1/inbound/simulate', { method: 'POST', body: payload }),
   listInboundCalls: () => apiRequest('/api/v1/inbound/calls'),
+
+  // TC-08 Call Recordings & Private Storage
+  getRecordingSettings: () => apiRequest('/api/v1/recordings/settings'),
+  updateRecordingSettings: (payload) => apiRequest('/api/v1/recordings/settings', { method: 'PUT', body: payload }),
+  verifyRecordingStorage: () => apiRequest('/api/v1/recordings/settings/verify', { method: 'POST', body: {} }),
+  getSessionRecording: (id, download = false) =>
+    apiRequest(`/api/v1/sessions/${encodeURIComponent(id)}/recording${download ? '?download=true' : ''}`),
+  setRecordingConsent: (id, payload) =>
+    apiRequest(`/api/v1/sessions/${encodeURIComponent(id)}/recording/consent`, { method: 'POST', body: payload }),
+  deleteSessionRecording: (id) =>
+    apiRequest(`/api/v1/sessions/${encodeURIComponent(id)}/recording`, { method: 'DELETE' }),
 };
