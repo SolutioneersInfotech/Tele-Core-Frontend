@@ -23,6 +23,7 @@ import DeveloperPage from "pages/developer";
 import IntegrationsCatalogPage from "pages/integrations";
 import AutomationsPage from "pages/automations";
 import BillingPage from "pages/billing";
+import OrganizationPage from "pages/organization";
 import AdminSettings from "pages/admin-settings";
 import UserProfile from "pages/user-profile";
 import NotFound from "pages/NotFound";
@@ -166,6 +167,14 @@ const Routes = () => {
             element={
               <ProtectedRoute>
                 <BillingPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/organization"
+            element={
+              <ProtectedRoute>
+                <OrganizationPage />
               </ProtectedRoute>
             }
           />
