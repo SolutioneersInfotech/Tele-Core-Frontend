@@ -99,10 +99,10 @@ const Dashboard = () => {
             {/* Real Metrics */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               {[
-                { label: 'Total Calls', value: metrics.totalCalls ?? 0, icon: Phone },
-                { label: 'Completed Calls', value: metrics.completedCalls ?? 0, icon: PhoneCall },
+                { label: 'Total Calls', value: analytics?.summary?.callsAttempted ?? metrics.totalCalls ?? 0, icon: Phone },
+                { label: 'Completed Calls', value: analytics?.summary?.callsCompleted ?? metrics.completedCalls ?? 0, icon: PhoneCall },
                 { label: 'Qualified Leads', value: analytics?.summary?.qualifiedLeads ?? 0, icon: Target },
-                { label: 'Avg Duration', value: `${metrics.avgDurationSeconds ?? 0}s`, icon: Clock },
+                { label: 'Avg Duration', value: `${analytics?.summary?.avgConnectedDurationSeconds ?? metrics.avgDurationSeconds ?? 0}s`, icon: Clock },
               ].map((card) => {
                 const IconComp = card.icon;
                 return (

@@ -27,6 +27,14 @@ const QUALIFICATIONS = [
   'disqualified',
 ];
 
+function toLocalDateTimeInput(isoStr) {
+  if (!isoStr) return '';
+  const d = new Date(isoStr);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 const LeadsPage = ({ mode = 'leads' }) => {
   const isFollowUps = mode === 'follow-ups';
   const [leads, setLeads] = useState([]);
@@ -66,7 +74,7 @@ const LeadsPage = ({ mode = 'leads' }) => {
     try {
       const full = await teleCoreApi.getLead(leadId);
       setSelectedLead(full);
-      setFollowUpInput(full.followUpDate ? full.followUpDate.slice(0, 16) : '');
+      setFollowUpInput(toLocalDateTimeInput(full.followUpDate));
     } catch (err) {
       setError(err?.message || 'Failed to load lead details.');
     }
@@ -89,10 +97,11 @@ const LeadsPage = ({ mode = 'leads' }) => {
   const handleAddNote = async (e) => {
     e.preventDefault();
     if (!selectedLead || !noteText.trim()) return;
+    const targetLeadId = selectedLead.leadId;
     setSaving(true);
     try {
-      const res = await teleCoreApi.addLeadNote(selectedLead.leadId, noteText.trim());
-      setSelectedLead((prev) => ({ ...prev, notes: res.lead.notes }));
+      const res = await teleCoreApi.addLeadNote(targetLeadId, noteText.trim());
+      setSelectedLead((prev) => (prev && prev.leadId === targetLeadId ? { ...prev, notes: res.lead.notes } : prev));
       setNoteText('');
     } catch (err) {
       setError(err?.message || 'Failed to add note.');
