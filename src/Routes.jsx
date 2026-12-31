@@ -15,6 +15,7 @@ import StartCallGuidedWorkflow from "pages/start-call-campaign";
 import CallHistory from "pages/call-history";
 import CallTemplates from "pages/call-templates";
 import ContactsManagement from "pages/contacts-management";
+import CampaignsPage from "pages/campaigns";
 import AdminSettings from "pages/admin-settings";
 import UserProfile from "pages/user-profile";
 import NotFound from "pages/NotFound";
@@ -62,6 +63,14 @@ const Routes = () => {
             element={
               <ProtectedRoute>
                 <StartCallGuidedWorkflow />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/campaigns"
+            element={
+              <ProtectedRoute>
+                <CampaignsPage />
               </ProtectedRoute>
             }
           />

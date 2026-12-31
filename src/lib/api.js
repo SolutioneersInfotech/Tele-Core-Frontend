@@ -115,4 +115,50 @@ export const teleCoreApi = {
       body: payload,
       headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {},
     }),
+
+  listTelephonyAccounts: () => apiRequest('/api/v1/telephony/accounts', { method: 'POST', body: {} }),
+
+  // TC-04 Campaigns, Contact Import & Suppressions
+  previewContactImport: (payload) => apiRequest('/api/v1/contacts/import/preview', { method: 'POST', body: payload }),
+  commitContactImport: (payload) => apiRequest('/api/v1/contacts/import/commit', { method: 'POST', body: payload }),
+
+  listSuppressions: () => apiRequest('/api/v1/suppressions'),
+  addSuppression: (payload) => apiRequest('/api/v1/suppressions', { method: 'POST', body: payload }),
+  removeSuppression: (id) => apiRequest(`/api/v1/suppressions/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+  listCampaigns: (params = {}) => {
+    const qs = new URLSearchParams(
+      Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== ''),
+    ).toString();
+    return apiRequest(`/api/v1/campaigns${qs ? `?${qs}` : ''}`);
+  },
+  createCampaign: (payload) => apiRequest('/api/v1/campaigns', { method: 'POST', body: payload }),
+  getCampaign: (id) => apiRequest(`/api/v1/campaigns/${encodeURIComponent(id)}`),
+  updateCampaign: (id, payload) => apiRequest(`/api/v1/campaigns/${encodeURIComponent(id)}`, { method: 'PUT', body: payload }),
+  deleteCampaign: (id) => apiRequest(`/api/v1/campaigns/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  getCampaignPreflight: (id) => apiRequest(`/api/v1/campaigns/${encodeURIComponent(id)}/preflight`),
+  startCampaign: (id) => apiRequest(`/api/v1/campaigns/${encodeURIComponent(id)}/start`, { method: 'POST', body: {} }),
+  pauseCampaign: (id) => apiRequest(`/api/v1/campaigns/${encodeURIComponent(id)}/pause`, { method: 'POST', body: {} }),
+  resumeCampaign: (id) => apiRequest(`/api/v1/campaigns/${encodeURIComponent(id)}/resume`, { method: 'POST', body: {} }),
+  cancelCampaign: (id) => apiRequest(`/api/v1/campaigns/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: {} }),
+  duplicateCampaign: (id) => apiRequest(`/api/v1/campaigns/${encodeURIComponent(id)}/duplicate`, { method: 'POST', body: {} }),
+  listCampaignRecipients: (id, params = {}) => {
+    const qs = new URLSearchParams(
+      Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== ''),
+    ).toString();
+    return apiRequest(`/api/v1/campaigns/${encodeURIComponent(id)}/recipients${qs ? `?${qs}` : ''}`);
+  },
+  reconcileCampaignRecipient: (campaignId, recipientId, resolution) =>
+    apiRequest(`/api/v1/campaigns/${encodeURIComponent(campaignId)}/recipients/${encodeURIComponent(recipientId)}/reconcile`, {
+      method: 'POST',
+      body: { resolution },
+    }),
+  exportCampaignCsv: async (id) => {
+    const token = await getValidAccessToken(fetch);
+    const res = await fetch(`${getApiBaseUrl()}/api/v1/campaigns/${encodeURIComponent(id)}/export.csv`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) throw new ApiError(res.status, 'export_failed', 'Failed to export campaign CSV');
+    return res.text();
+  },
 };
