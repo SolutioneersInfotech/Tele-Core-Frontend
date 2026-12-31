@@ -42,6 +42,7 @@ const NAV_GROUPS = [
       { id: 'developer-api', label: 'Developer API', path: '/developer-api', icon: 'KeyRound' },
       { id: 'billing', label: 'Billing & Usage', path: '/billing', icon: 'CreditCard' },
       { id: 'organization', label: 'Organization & Team', path: '/organization', icon: 'ShieldCheck' },
+      { id: 'system-health', label: 'System Health', path: '/system-health', icon: 'Activity' },
       { id: 'settings', label: 'AI & System Settings', path: '/admin-settings', icon: 'Settings' },
       { id: 'profile', label: 'Account & Session', path: '/user-profile', icon: 'User' },
     ],
