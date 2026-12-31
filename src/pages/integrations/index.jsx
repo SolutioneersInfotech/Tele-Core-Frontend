@@ -121,14 +121,15 @@ const IntegrationsCatalogPage = () => {
     }
   };
 
-  const handleDryRunSync = async (connId) => {
+  const handleDryRunSync = async (conn) => {
     setBusy(true);
     setError(null);
     try {
-      const run = await teleCoreApi.syncIntegrationConnection(connId, { direction: 'export', dryRun: true });
-      setMessage(`Dry-run sync completed: ${run.exportedCount} lead(s) prepared for export, ${run.skippedCount} skipped.`);
-      const runs = await teleCoreApi.listIntegrationSyncRuns(connId);
-      setSelectedRuns({ connectionId: connId, items: runs?.items || [] });
+      const dir = conn.syncDirection || 'bidirectional';
+      const run = await teleCoreApi.syncIntegrationConnection(conn.connectionId, { direction: dir, dryRun: true });
+      setMessage(`Dry-run sync (${dir}) completed: ${run.importedCount} imported, ${run.exportedCount} exported, ${run.skippedCount} skipped.`);
+      const runs = await teleCoreApi.listIntegrationSyncRuns(conn.connectionId);
+      setSelectedRuns({ connectionId: conn.connectionId, items: runs?.items || [] });
       await load();
     } catch (err) {
       setError(err?.message || 'Sync failed.');
@@ -215,7 +216,7 @@ const IntegrationsCatalogPage = () => {
                   <div className="flex flex-wrap gap-2">
                     <Button size="sm" variant="outline" disabled={busy} onClick={() => handleVerify(c.connectionId)}>Verify</Button>
                     {c.category !== 'communication' && (
-                      <Button size="sm" variant="outline" disabled={busy} onClick={() => handleDryRunSync(c.connectionId)}>Dry-Run Sync</Button>
+                      <Button size="sm" variant="outline" disabled={busy} onClick={() => handleDryRunSync(c)}>Dry-Run Sync</Button>
                     )}
                     <Button size="sm" variant="outline" disabled={busy} onClick={() => handleDisconnect(c.connectionId)}>Disconnect</Button>
                   </div>

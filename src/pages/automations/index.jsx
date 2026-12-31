@@ -105,10 +105,13 @@ const AutomationsPage = () => {
   const handleTest = async (wf) => {
     setBusy(true);
     try {
-      const res = await teleCoreApi.testWorkflow(wf.workflowId, {
-        disposition: condValue || 'qualified',
-        phone: '+919876543210',
-      });
+      const samplePayload = { phone: '+919876543210' };
+      for (const cond of wf.conditions || []) {
+        if (cond?.field && cond.value !== undefined) {
+          samplePayload[cond.field] = cond.value;
+        }
+      }
+      const res = await teleCoreApi.testWorkflow(wf.workflowId, samplePayload);
       setMessage(`Dry-run test (${wf.name}): conditions ${res.matched ? 'matched' : 'did not match'}, ${res.actionResults?.length || 0} action(s) simulated.`);
       await load();
     } catch (err) {
