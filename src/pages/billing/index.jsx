@@ -234,7 +234,7 @@ const BillingPage = () => {
               </div>
               <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-3">
                 {(summary?.plans || []).map((p) => {
-                  const active = p.planId === sub?.planId;
+                  const active = p.planId === sub?.planId && cycle === (sub?.billingCycle || 'monthly');
                   const price = cycle === 'annual' ? p.annualMinor : p.monthlyMinor;
                   return (
                     <div key={p.planId} className={`bg-card border rounded-xl p-4 flex flex-col justify-between space-y-3 ${active ? 'border-primary ring-1 ring-primary' : 'border-border'}`}>
