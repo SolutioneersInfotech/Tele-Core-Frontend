@@ -54,6 +54,7 @@ const CallHistory = () => {
   async function openDetail(session) {
     setSelectedSession(session);
     setSelectedRecording(null);
+    setPlaybackSpeed(1);
     setDetailLoading(true);
     setError(null);
     try {
@@ -300,6 +301,7 @@ const CallHistory = () => {
                           ref={audioRef}
                           controls
                           className="w-full h-9"
+                          onLoadedMetadata={(e) => { e.currentTarget.playbackRate = playbackSpeed; }}
                           src={`${getApiBaseUrl()}${selectedRecording.playbackUrl}`}
                         />
                       )}
