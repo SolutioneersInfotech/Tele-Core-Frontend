@@ -183,7 +183,7 @@ const LandingPage = () => {
               <ShieldCheck size={14} /> Consent-First, Tenant-Isolated AI Voice SaaS
             </span>
             <h1 className="text-4xl sm:text-5xl font-bold tracking-tight text-foreground leading-tight">
-              AI Voice Agents Built for Real Business Calling
+              AI Voice Agents for Lead Qualification, Reminders &amp; Real Business Calling
             </h1>
             <p className="text-base sm:text-lg text-muted-foreground max-w-2xl leading-relaxed">
               Automate outbound lead qualification, appointment reminders, customer follow-ups, and 24/7 inbound IVR with human handoff—complete with ordered transcripts, structured call intelligence, and CRM sync.
