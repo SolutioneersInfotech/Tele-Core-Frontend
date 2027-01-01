@@ -47,7 +47,14 @@ const OnboardingPage = () => {
       setIndustry(ind);
       setLanguage(res.state?.businessProfile?.preferredLanguage || 'en-IN');
       const tpl = (res.templates || []).find((t) => t.id === ind) || (res.templates || [])[0];
-      if (tpl) {
+      let savedDraft = null;
+      try { savedDraft = JSON.parse(localStorage.getItem('teleai_onboarding_agent_draft') || 'null'); } catch { savedDraft = null; }
+      if (savedDraft) {
+        if (savedDraft.agentName) setAgentName(savedDraft.agentName);
+        if (savedDraft.greeting) setGreeting(savedDraft.greeting);
+        if (savedDraft.systemPrompt) setSystemPrompt(savedDraft.systemPrompt);
+        if (savedDraft.ttsProvider) setTtsProvider(savedDraft.ttsProvider);
+      } else if (tpl) {
         setAgentName((prev) => prev || tpl.name);
         setGreeting((prev) => prev || tpl.greeting.replace('{{company}}', res.state?.businessProfile?.companyName || 'our team'));
         setSystemPrompt((prev) => prev || tpl.systemPrompt);
@@ -65,6 +72,12 @@ const OnboardingPage = () => {
     setBusy(true);
     setError(null);
     try {
+      try {
+        localStorage.setItem(
+          'teleai_onboarding_agent_draft',
+          JSON.stringify({ agentName, greeting, systemPrompt, ttsProvider }),
+        );
+      } catch { /* ignore storage quota */ }
       const completed = [...new Set([...(data?.state?.completedSteps || []), step])];
       const updated = await teleCoreApi.updateOnboarding({
         currentStep: nextStep,
@@ -101,6 +114,7 @@ const OnboardingPage = () => {
         ttsProvider,
       });
       setMessage(`Created agent "${created.name}".`);
+      try { localStorage.removeItem('teleai_onboarding_agent_draft'); } catch { /* noop */ }
       await teleCoreApi.recordProductEvent({ eventType: 'first_agent_created' }).catch(() => {});
       await saveProgress(7, { firstAgentId: created.agentId });
     } catch (err) {

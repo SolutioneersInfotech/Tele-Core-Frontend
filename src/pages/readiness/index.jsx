@@ -27,16 +27,23 @@ const ReadinessCenterPage = () => {
     setError(null);
     try {
       const [g, c] = await Promise.all([
-        teleCoreApi.getTelephonyProvidersGuide(),
-        teleCoreApi.getReadinessCenter().catch((err) => ({ _err: err?.message })),
+        teleCoreApi.getTelephonyProvidersGuide().catch((err) => ({ _err: err?.message || 'Telephony guide unavailable.' })),
+        teleCoreApi.getReadinessCenter().catch((err) => ({ _err: err?.message || 'Readiness Center requires Administrator privileges.' })),
       ]);
-      setGuide(g);
+      const errs = [];
+      if (g?._err) {
+        setGuide(null);
+        errs.push(g._err);
+      } else {
+        setGuide(g);
+      }
       if (c?._err) {
-        setError(c._err);
         setCenter(null);
+        errs.push(c._err);
       } else {
         setCenter(c);
       }
+      if (errs.length > 0) setError(errs.join(' • '));
     } catch (err) {
       setError(err?.message || 'Failed to load readiness data.');
     } finally {
