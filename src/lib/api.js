@@ -302,4 +302,29 @@ export const teleCoreApi = {
   getSystemHealthDetails: () => apiRequest('/api/v1/system/health-details'),
   exportPrivacyData: () => apiRequest('/api/v1/privacy/export', { method: 'POST', body: {} }),
   deletePrivacyData: (confirm) => apiRequest('/api/v1/privacy/delete', { method: 'POST', body: { confirm } }),
+
+  // TC-13B Guided Onboarding
+  getOnboarding: () => apiRequest('/api/v1/onboarding'),
+  updateOnboarding: (payload) => apiRequest('/api/v1/onboarding', { method: 'PUT', body: payload }),
+
+  // TC-14A Readiness Center & TC-14B Telephony Providers Guide
+  getReadinessCenter: () => apiRequest('/api/v1/readiness/center'),
+  getTelephonyProvidersGuide: () => apiRequest('/api/v1/telephony/providers-guide'),
+
+  // TC-15A Controlled Beta, Feedback & Product Analytics
+  getBetaConfig: () => apiRequest('/api/v1/beta/config'),
+  updateBetaConfig: (payload) => apiRequest('/api/v1/beta/config', { method: 'PUT', body: payload }),
+  listBetaInvites: () => apiRequest('/api/v1/beta/invites'),
+  createBetaInvite: (payload) => apiRequest('/api/v1/beta/invites', { method: 'POST', body: payload }),
+  listFeedback: (params = {}) => {
+    const q = new URLSearchParams();
+    if (params.scope) q.set('scope', params.scope);
+    if (params.status) q.set('status', params.status);
+    if (params.category) q.set('category', params.category);
+    return apiRequest(`/api/v1/feedback${q.toString() ? `?${q.toString()}` : ''}`);
+  },
+  submitFeedback: (payload) => apiRequest('/api/v1/feedback', { method: 'POST', body: payload }),
+  updateFeedbackAdmin: (id, payload) => apiRequest(`/api/v1/feedback/${encodeURIComponent(id)}`, { method: 'PUT', body: payload }),
+  recordProductEvent: (payload) => apiRequest('/api/v1/product-analytics/events', { method: 'POST', body: payload }),
+  getProductAnalyticsSummary: () => apiRequest('/api/v1/product-analytics/summary'),
 };

@@ -28,6 +28,9 @@ const AutomationsPage = lazy(() => import("pages/automations"));
 const BillingPage = lazy(() => import("pages/billing"));
 const OrganizationPage = lazy(() => import("pages/organization"));
 const SystemHealthPage = lazy(() => import("pages/system-health"));
+const OnboardingPage = lazy(() => import("pages/onboarding"));
+const ReadinessCenterPage = lazy(() => import("pages/readiness"));
+const BetaFeedbackPage = lazy(() => import("pages/beta-feedback"));
 const AdminSettings = lazy(() => import("pages/admin-settings"));
 const UserProfile = lazy(() => import("pages/user-profile"));
 
@@ -72,6 +75,9 @@ const Routes = () => {
             <Route path="/billing" element={<ProtectedRoute><BillingPage /></ProtectedRoute>} />
             <Route path="/organization" element={<ProtectedRoute><OrganizationPage /></ProtectedRoute>} />
             <Route path="/system-health" element={<ProtectedRoute><SystemHealthPage /></ProtectedRoute>} />
+            <Route path="/onboarding" element={<ProtectedRoute><OnboardingPage /></ProtectedRoute>} />
+            <Route path="/readiness" element={<ProtectedRoute><ReadinessCenterPage /></ProtectedRoute>} />
+            <Route path="/beta-feedback" element={<ProtectedRoute><BetaFeedbackPage /></ProtectedRoute>} />
             <Route path="/admin-settings" element={<ProtectedRoute><AdminSettings /></ProtectedRoute>} />
             <Route path="*" element={<NotFound />} />
           </RouterRoutes>
