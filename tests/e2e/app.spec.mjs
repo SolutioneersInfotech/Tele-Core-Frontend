@@ -254,6 +254,11 @@ test('OIDC callback, agent/contact CRUD, guided test call, transcript viewing, a
   await expect(page.getByRole('button', { name: /Initiate Permitted Test Call/i })).toBeDisabled();
   await page.getByLabel('Telephony provider').selectOption('exotel');
   await expect(page.getByLabel('Hosted flow ID')).toBeVisible();
+  await page.getByLabel(/Use the selected TeleAI agent via Exotel Voicebot/).check();
+  await expect(page.getByRole('button', {name:'Copy private Voicebot URL'})).toBeVisible();
+  await expect(page.getByRole('button', {name:'Verify and connect Exotel'})).toBeDisabled();
+  await page.getByLabel(/I saved this URL/).check();
+  await expect(page.getByRole('button', {name:'Verify and connect Exotel'})).toBeEnabled();
   await page.getByLabel('Telephony provider').selectOption('plivo');
   await expect(page.getByLabel('Auth ID')).toBeVisible();
   await page.getByLabel('Telephony provider').selectOption('twilio');

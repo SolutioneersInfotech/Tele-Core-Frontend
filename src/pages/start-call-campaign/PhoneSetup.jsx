@@ -30,6 +30,25 @@ function tabRef() {
 }
 
 export default function PhoneSetup({ onChange, locked }) {
+  const [streamPassword, setStreamPassword] = useState('');
+  const [installed, setInstalled] = useState(false);
+  function resetStream() {
+    setStreamPassword('');
+    setInstalled(false);
+  }
+  async function copyStream() {
+    try {
+      const api = new URL(getApiBaseUrl());
+      if (api.protocol !== 'https:') throw Error();
+      const url = new URL('/exotel/voicebot', api);
+      url.protocol = 'wss:';
+      url.username = 'teleai';
+      url.password = streamPassword;
+      await navigator.clipboard.writeText(url.href);
+      setError('');
+      inform('Private URL copied. Paste it into the Exotel Voicebot applet, then clear the clipboard.');
+    } catch { setError('A secure HTTPS API and clipboard access are required.'); }
+  }
   const [provider, choose] = useState('twilio');
   const [accounts, list] = useState([]);
   const [notice, inform] = useState('');
@@ -41,6 +60,7 @@ export default function PhoneSetup({ onChange, locked }) {
   const [retry, setRetry] = useState(0);
 
   function apply(next) {
+    resetStream();
     setStatus(next);
     inform('');
     remember('memory');
@@ -100,7 +120,13 @@ export default function PhoneSetup({ onChange, locked }) {
     setError('');
     form.reset();
     try {
-      const next = await request('connect', { ...values, provider });
+      const next = await request('connect', { ...values, provider,
+        ...(provider === 'exotel' && streamPassword ? { streamPassword } : {}),
+      });
+      if (streamPassword && !next.voicebot) {
+        setError('The server did not confirm Voicebot mode. Update the backend before calling.');
+        return;
+      }
       try {
         if (next.mode === 'tab' || (next.mode === 'database' && next.ref)) sessionStorage.setItem(tabKey, next.ref);
         else sessionStorage.removeItem(tabKey);
@@ -146,18 +172,39 @@ export default function PhoneSetup({ onChange, locked }) {
         setError('');
         apply(a);
       }}>Use {a.label || 'default'} · {names[a.provider]} {a.masked}</button>)}
-    {status.configured && status.provider === 'exotel' && <p className="text-sm">Exotel runs your hosted flow. The selected agent and transcript are not linked to this flow.</p>}
+    {status.configured && status.provider === 'exotel' && <p className="text-sm">{status.voicebot ? 'Exotel Voicebot · Google speech. A live call is needed to verify audio.' : 'Exotel hosted flow only. The selected TeleAI agent will not speak.'}</p>}
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     {status.configured && !editing ? <p className="text-sm text-muted-foreground">
       {['tab','memory'].includes(status.mode) ? 'Temporary connection · up to 30 minutes.' : 'Connection selected.'} Test calls dial real numbers and may incur charges.
     </p> : <form method="post" autoComplete="off" onSubmit={submit} className="space-y-4">
       <label className="block text-sm font-medium">Telephony provider
-        <select className="ml-3 rounded-lg border p-2 bg-background" disabled={busy} value={provider} onChange={e=>{ choose(e.target.value); remember('memory'); setError(''); }}>
+        <select className="ml-3 rounded-lg border p-2 bg-background" disabled={busy} value={provider} onChange={e=>{ resetStream(); inform(''); choose(e.target.value); remember('memory'); setError(''); }}>
           {Object.entries(names).map(([id,label])=><option value={id} key={id}>{label}</option>)}
         </select>
       </label>
       {provider === 'twilio' ? <p className="text-sm text-muted-foreground">Open the <a className={link} href="https://console.twilio.com/" target="_blank" rel="noreferrer">Twilio Console</a> and copy your account details. Use your Twilio number as the caller. Verify the destination separately on trial accounts.</p> :
-        <p className="text-sm">{provider === 'exotel' ? 'Enter Exotel API credentials and an existing hosted flow. This flow controls the conversation.' : 'Use Plivo Voice credentials and a caller ID approved for your destination.'} Verification checks account access only.</p>}
+        <p className="text-sm">{provider === 'exotel' ? 'Use the API key and token from Exotel, the matching region, ExoPhone and App Bazaar flow ID.' : 'Use Plivo Voice credentials and a caller ID approved for your destination.'} Verification checks account access only.</p>}
+      {provider === 'exotel' && <div className="space-y-3 rounded-lg border border-border p-4 text-sm">
+        <label className="flex gap-2 items-center">
+          <input type="checkbox" disabled={busy} checked={Boolean(streamPassword)} onChange={e=>{
+            resetStream();
+            inform('');
+            if (e.target.checked) setStreamPassword(Array.from(crypto.getRandomValues(new Uint8Array(32)), b=>b.toString(16).padStart(2,'0')).join(''));
+          }} />
+          Use the selected TeleAI agent via Exotel Voicebot
+        </label>
+        {streamPassword ? <>
+          <ol className="list-decimal pl-5 space-y-1">
+            <li>Ask Exotel to enable bidirectional Voicebot streaming. Additional fees may apply.</li>
+            <li>In App Bazaar create a dedicated flow with a Voicebot applet. Set static WSS, Basic authentication and 8 kHz mono PCM.</li>
+            <li>Paste this private URL into the applet, save the flow and enter its ID below. Set the next step to hang up.</li>
+            <li>Choose a Google voice agent. TeleAI needs Google Speech-to-Text and Text-to-Speech enabled.</li>
+          </ol>
+          <button type="button" className={link} disabled={busy} onClick={copyStream}>Copy private Voicebot URL</button>
+          <p>Keep this URL secret. Leaving setup discards it. To rotate it, reconnect and update the flow.</p>
+          <label className="flex gap-2"><input type="checkbox" required checked={installed} onChange={e=>setInstalled(e.target.checked)} />I saved this URL in my Exotel flow</label>
+        </> : <p>Hosted flow only. Enable Voicebot above for a two-way conversation with your TeleAI agent.</p>}
+      </div>}
       <fieldset key={provider} disabled={busy} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
          {provider === 'exotel' && <label>Region<select name="region"><option value="in">India</option><option value="sg">Singapore</option></select></label>}
         {(carrierFields[provider] || fields).map(([name, label, hint, required]) => <label key={name} className="text-sm font-medium">{label}
@@ -176,7 +223,7 @@ export default function PhoneSetup({ onChange, locked }) {
       </fieldset>
       <p className="text-xs text-muted-foreground">Credentials are encrypted on the server. Temporary credentials expire after 30 minutes. This tab stores only a reference. A temporary connection overrides your saved connection. Active calls keep encrypted callback credentials through the call limit plus one hour.</p>
       <div className="flex gap-4">
-        <button className={button} disabled={busy || locked}>{busy ? 'Verifying…' : 'Verify and connect ' + names[provider]}</button>
+        <button className={button} disabled={busy || locked || Boolean(streamPassword && !installed)}>{busy ? 'Verifying…' : 'Verify and connect ' + names[provider]}</button>
         {editing && <button type="button" className={link} disabled={busy} onClick={() => { setError(''); apply(status); }}>Cancel</button>}
       </div>
     </form>}
