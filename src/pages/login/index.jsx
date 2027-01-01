@@ -3,7 +3,7 @@ import { Link, useNavigate, useLocation, useSearchParams } from 'react-router-do
 import { Helmet } from 'react-helmet';
 import { ArrowRight, AlertCircle, Loader2 } from 'lucide-react';
 import Button from '../../components/ui/Button';
-import { getSession, startOidcLogin } from '../../lib/auth';
+import { getSession, getValidAccessToken, startOidcLogin } from '../../lib/auth';
 
 const Login = () => {
   const navigate = useNavigate();
@@ -17,9 +17,12 @@ const Login = () => {
   const [error, setError] = useState(initialError);
 
   useEffect(() => {
-    if (getSession()) {
-      navigate('/dashboard', { replace: true });
+    let active = true;
+    const session = getSession({ allowExpiredWithRefresh: true });
+    if (session) {
+      getValidAccessToken().then(token => { if (active && token) navigate('/dashboard', { replace: true }); });
     }
+    return () => { active = false; };
   }, [navigate]);
 
   const handleOidcLogin = async () => {

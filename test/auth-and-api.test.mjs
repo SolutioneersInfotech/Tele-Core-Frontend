@@ -28,7 +28,7 @@ const {
   logout,
 } = await import('../src/lib/auth.js');
 
-const { teleCoreApi, ApiError } = await import('../src/lib/api.js');
+const { teleCoreApi, ApiError, apiRequest } = await import('../src/lib/api.js');
 
 function makeJwt(payload) {
   const header = btoa(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
@@ -200,4 +200,80 @@ test('teleCoreApi sends Authorization header and clears session on 401', async (
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test('late refresh cannot resurrect signed out session or replace new login', async () => {
+  saveSession({ accessToken:'old', refreshToken:'old-rt', expiresAt:Date.now()+1000 });
+  let resolve;
+  const pending = refreshAccessToken(() => new Promise(r => { resolve = r; }));
+  await logout({ redirectToIdp:false, fetchImpl:async()=>({ok:true}) });
+  assert.equal(getSession(), null);
+  saveSession({ accessToken:'new', refreshToken:'new-rt', expiresAt:Date.now()+60000 });
+  resolve({ok:true,json:async()=>({access_token:'old-rotated',refresh_token:'old-rotated-rt',expires_in:900})});
+  assert.equal(await pending,null);
+  assert.equal(getSession().accessToken,'new');
+});
+
+test('late failed refresh cannot clear a new login', async () => {
+  saveSession({ accessToken:'old', refreshToken:'old-rt', expiresAt:Date.now()+1000 });
+  let resolve;
+  const pending = refreshAccessToken(() => new Promise(r => { resolve = r; }));
+  clearSession();
+  saveSession({accessToken:'new',expiresAt:Date.now()+60000});
+  resolve({ok:false,status:400});
+  assert.equal(await pending,null);
+  assert.equal(getSession().accessToken,'new');
+});
+
+test('old request 401 cannot refresh or replay a mutation using newer account', async () => {
+  saveSession({ accessToken:'old', refreshToken:'old-rt', expiresAt:Date.now()+60000 });
+  let respond, admitted;
+  const entered = new Promise(r => { admitted = r; });
+  const requests = [];
+  const request = apiRequest('/api/v1/agents', {
+    method:'POST',body:{name:'old-account-draft'},fetchImpl:async(url,init)=>{
+      requests.push([url,init.headers.Authorization]);
+      admitted();
+      return new Promise(r => { respond = r; });
+    }
+  });
+  await entered;
+  clearSession();
+  saveSession({accessToken:'new',refreshToken:'new-rt',expiresAt:Date.now()+60000});
+  respond({status:401,ok:false,json:async()=>({})});
+  await assert.rejects(request,e=>e.code==='session_changed');
+  assert.equal(requests.length,1);
+  assert.equal(requests[0][1],'Bearer old');
+  assert.equal(getSession().accessToken,'new');
+});
+
+test('old successful API response cannot disclose data to newer account', async () => {
+  saveSession({accessToken:'old',expiresAt:Date.now()+60000});
+  let respond, admitted;
+  const entered = new Promise(r => { admitted = r; });
+  const request = apiRequest('/api/v1/me',{fetchImpl:async()=>{admitted();return new Promise(r=>{respond=r;});}});
+  await entered;
+  clearSession();
+  saveSession({accessToken:'new',expiresAt:Date.now()+60000});
+  respond({status:200,ok:true,json:async()=>({userId:'old'})});
+  await assert.rejects(request,e=>e.code==='session_changed');
+  assert.equal(getSession().accessToken,'new');
+});
+
+test('expired route lookups do not destroy a refreshable session', async () => {
+  saveSession({accessToken:'expired',refreshToken:'recoverable',expiresAt:Date.now()-1});
+  assert.equal(getSession(),null);
+  assert.equal(getSession({allowExpiredWithRefresh:true}).refreshToken,'recoverable');
+  const token = await getValidAccessToken(async()=>({ok:true,json:async()=>({access_token:'renewed',expires_in:900})}));
+  assert.equal(token,'renewed');
+});
+
+test('pending token exchange cannot save a session after explicit logout', async () => {
+  sessionStorage.setItem('telecore_pkce_state',JSON.stringify({codeVerifier:'v',state:'s',nonce:'n',createdAt:Date.now()}));
+  let resolve;
+  const pending = handleOidcCallback(new URLSearchParams({code:'new_callback',state:'s'}),()=>new Promise(r=>{resolve=r;}));
+  await logout({redirectToIdp:false,fetchImpl:async()=>({ok:true})});
+  resolve({ok:true,json:async()=>({access_token:'late',expires_in:900})});
+  await assert.rejects(pending,/superseded/);
+  assert.equal(getSession(),null);
 });

@@ -3,6 +3,21 @@ const PKCE_STATE_KEY = 'telecore_pkce_state';
 const USED_CODES_KEY = 'telecore_used_auth_codes';
 
 let refreshInFlight = null;
+const AUTH_GENERATION_KEY = 'telecore_auth_generation';
+export const getAuthGeneration = () => sessionStorage.getItem(AUTH_GENERATION_KEY);
+function notifySessionChange() {
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+    window.dispatchEvent(new Event('telecore:session-change'));
+  }
+}
+function invalidateGeneration() {
+  sessionStorage.setItem(AUTH_GENERATION_KEY, randomString());
+  refreshInFlight = null;
+}
+function writeSession(session) {
+  sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(session));
+  notifySessionChange();
+}
 
 export function getAuthConfig() {
   const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:5173';
@@ -50,10 +65,13 @@ export async function generatePkcePair() {
 }
 
 export async function startOidcLogin() {
+  clearSession();
+  const generation = getAuthGeneration();
   const cfg = getAuthConfig();
   const { codeVerifier, codeChallenge } = await generatePkcePair();
   const state = randomString(24);
   const nonce = randomString(24);
+  if (generation !== getAuthGeneration()) throw new Error('Login request was superseded.');
 
   sessionStorage.setItem(
     PKCE_STATE_KEY,
@@ -88,6 +106,7 @@ function markCodeUsed(code) {
 }
 
 export async function handleOidcCallback(searchParams, fetchImpl = fetch) {
+  const generation = getAuthGeneration();
   const error = searchParams.get('error');
   if (error) {
     throw new Error(searchParams.get('error_description') || `Authentication failed: ${error}`);
@@ -160,12 +179,14 @@ export async function handleOidcCallback(searchParams, fetchImpl = fetch) {
     idToken: tokenData.id_token || null,
     expiresAt: Date.now() + Number(tokenData.expires_in || 900) * 1000,
   };
+  if (generation !== getAuthGeneration()) throw new Error('Login request was superseded.');
   saveSession(session);
   return session;
 }
 
 export async function refreshAccessToken(fetchImpl = fetch) {
-  if (refreshInFlight) return refreshInFlight;
+  const generation = getAuthGeneration();
+  if (refreshInFlight?.generation === generation) return refreshInFlight.promise;
 
   const current = getSession({ allowExpiredWithRefresh: true });
   if (!current?.refreshToken) {
@@ -173,7 +194,10 @@ export async function refreshAccessToken(fetchImpl = fetch) {
     return null;
   }
 
-  refreshInFlight = (async () => {
+  const task = { generation, promise: null };
+  refreshInFlight = task;
+  const isCurrent = () => generation === getAuthGeneration() && refreshInFlight === task;
+  task.promise = (async () => {
     try {
       const cfg = getAuthConfig();
       const body = new URLSearchParams({
@@ -184,17 +208,20 @@ export async function refreshAccessToken(fetchImpl = fetch) {
       });
 
       const res = await fetchImpl(`${cfg.issuer}/oauth/token`, {
+        signal: AbortSignal.timeout(10000),
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body,
       });
 
+      if (!isCurrent()) return null;
       if (!res.ok) {
         clearSession();
         return null;
       }
 
       const tokenData = await res.json();
+      if (!isCurrent()) return null;
       if (!tokenData.access_token) {
         clearSession();
         return null;
@@ -206,17 +233,18 @@ export async function refreshAccessToken(fetchImpl = fetch) {
         idToken: tokenData.id_token || current.idToken || null,
         expiresAt: Date.now() + Number(tokenData.expires_in || 900) * 1000,
       };
-      saveSession(updated);
+      if (!isCurrent()) return null;
+      writeSession(updated);
       return updated;
     } catch {
-      clearSession();
+      if (isCurrent()) clearSession();
       return null;
     } finally {
-      refreshInFlight = null;
+      if (refreshInFlight === task) refreshInFlight = null;
     }
   })();
 
-  return refreshInFlight;
+  return task.promise;
 }
 
 export async function getValidAccessToken(fetchImpl = fetch) {
@@ -238,7 +266,8 @@ export async function getValidAccessToken(fetchImpl = fetch) {
 }
 
 export function saveSession(session) {
-  sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(session));
+  invalidateGeneration();
+  writeSession(session);
 }
 
 export function getSession(opts = {}) {
@@ -251,7 +280,7 @@ export function getSession(opts = {}) {
       if (opts.allowExpiredWithRefresh && parsed.refreshToken) {
         return parsed;
       }
-      clearSession();
+      // A route or public-page read must not destroy a refreshable session.
       return null;
     }
     return parsed;
@@ -261,19 +290,25 @@ export function getSession(opts = {}) {
 }
 
 export function clearSession() {
+  invalidateGeneration();
   sessionStorage.removeItem(AUTH_STORAGE_KEY);
   sessionStorage.removeItem(PKCE_STATE_KEY);
   localStorage.removeItem('auth_token');
   localStorage.removeItem('user_data');
+  sessionStorage.removeItem('telecore.phone.reference');
+  notifySessionChange();
 }
 
 export async function logout({ redirectToIdp = true, fetchImpl = fetch } = {}) {
   const current = getSession({ allowExpiredWithRefresh: true });
   const cfg = getAuthConfig();
+  clearSession();
+  const generation = getAuthGeneration();
 
   if (current?.refreshToken) {
     try {
       await fetchImpl(`${cfg.issuer}/oauth/token/revocation`, {
+        signal: AbortSignal.timeout(3000),
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams({
@@ -287,17 +322,17 @@ export async function logout({ redirectToIdp = true, fetchImpl = fetch } = {}) {
     }
   }
 
-  clearSession();
-
+  // Never navigate a subsequently established session away.
+  if (generation !== getAuthGeneration()) return;
   if (typeof window !== 'undefined') {
     if (redirectToIdp && current?.idToken) {
       const url = new URL(`${cfg.issuer}/oauth/session/end`);
       url.searchParams.set('id_token_hint', current.idToken);
       url.searchParams.set('client_id', cfg.clientId);
       url.searchParams.set('post_logout_redirect_uri', cfg.postLogoutRedirectUri);
-      window.location.assign(url.toString());
+      window.location.replace(url.toString());
       return;
     }
-    window.location.assign('/login');
+    window.location.replace('/login');
   }
 }
