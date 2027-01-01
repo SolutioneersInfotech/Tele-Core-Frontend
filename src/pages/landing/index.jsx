@@ -83,9 +83,15 @@ const FAQS = [
 ];
 
 const LandingPage = () => {
-  const isAuthenticated = useMemo(() => {
-    const sess = getSession();
-    return Boolean(sess && sess.accessToken && (!sess.expiresAt || sess.expiresAt > Date.now()));
+  const [isAuthenticated, setIsAuthenticated] = React.useState(() => Boolean(getSession({ allowExpiredWithRefresh: true })?.accessToken));
+  React.useEffect(() => {
+    const update = () => setIsAuthenticated(Boolean(getSession({ allowExpiredWithRefresh: true })?.accessToken));
+    window.addEventListener('telecore:session-change', update);
+    window.addEventListener('pageshow', update);
+    return () => {
+      window.removeEventListener('telecore:session-change', update);
+      window.removeEventListener('pageshow', update);
+    };
   }, []);
 
   // Interactive simulated call state

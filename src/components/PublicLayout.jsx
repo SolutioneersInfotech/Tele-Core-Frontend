@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import { Link } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
 import Button from './ui/Button';
@@ -7,9 +7,15 @@ import { SOLUTIONS } from '../data/solutionsData';
 
 const PublicLayout = ({ children }) => {
   const [mobileOpen, setMobileOpen] = React.useState(false);
-  const isAuthenticated = useMemo(() => {
-    const sess = getSession();
-    return Boolean(sess && sess.accessToken && (!sess.expiresAt || sess.expiresAt > Date.now()));
+  const [isAuthenticated, setIsAuthenticated] = React.useState(() => Boolean(getSession({ allowExpiredWithRefresh: true })?.accessToken));
+  React.useEffect(() => {
+    const update = () => setIsAuthenticated(Boolean(getSession({ allowExpiredWithRefresh: true })?.accessToken));
+    window.addEventListener('telecore:session-change', update);
+    window.addEventListener('pageshow', update);
+    return () => {
+      window.removeEventListener('telecore:session-change', update);
+      window.removeEventListener('pageshow', update);
+    };
   }, []);
 
   return (

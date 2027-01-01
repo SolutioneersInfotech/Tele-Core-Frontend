@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertCircle, Loader2 } from 'lucide-react';
-import { clearSession, handleOidcCallback } from '../../lib/auth';
+import { clearSession, getAuthGeneration, handleOidcCallback } from '../../lib/auth';
 import { teleCoreApi } from '../../lib/api';
 
 const OidcCallback = () => {
@@ -11,15 +11,18 @@ const OidcCallback = () => {
 
   useEffect(() => {
     let active = true;
+    let establishedGeneration = null;
     (async () => {
       try {
         await handleOidcCallback(searchParams);
+        establishedGeneration = getAuthGeneration();
+        if (!active) return;
         await teleCoreApi.getMe();
-        if (active) {
+        if (active && establishedGeneration === getAuthGeneration()) {
           navigate('/dashboard', { replace: true });
         }
       } catch (err) {
-        clearSession();
+        if (establishedGeneration !== null && establishedGeneration === getAuthGeneration()) clearSession();
         if (active) {
           setError(err?.message || 'Authentication callback failed.');
         }

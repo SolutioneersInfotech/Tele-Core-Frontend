@@ -1,4 +1,4 @@
-import { clearSession, getValidAccessToken, refreshAccessToken } from './auth.js';
+import { clearSession, getAuthGeneration, getSession, getValidAccessToken, refreshAccessToken } from './auth.js';
 
 export function getApiBaseUrl() {
   return (import.meta.env?.VITE_API_BASE_URL || 'http://localhost:8080').replace(/\/+$/, '');
@@ -17,13 +17,20 @@ export class ApiError extends Error {
 function handleExpiredSession() {
   clearSession();
   if (typeof window !== 'undefined' && window.location && !window.location.pathname.startsWith('/login')) {
-    window.location.assign('/login?reason=session_expired');
+    window.location.replace('/login?reason=session_expired');
   }
 }
 
 export async function apiRequest(path, options = {}) {
   const fetchImpl = options.fetchImpl || fetch;
+  const generation = getAuthGeneration();
+  const requireCurrent = () => {
+    if (!options.skipAuth && generation !== getAuthGeneration()) {
+      throw new ApiError(401, 'session_changed', 'Your session changed. Please retry from the current page.');
+    }
+  };
   const doFetch = async (token) => {
+    requireCurrent();
     const headers = {
       ...(options.body ? { 'Content-Type': 'application/json' } : {}),
       ...(options.headers || {}),
@@ -40,12 +47,24 @@ export async function apiRequest(path, options = {}) {
   };
 
   let token = options.skipAuth ? null : await getValidAccessToken(fetchImpl);
+  requireCurrent();
+  if (!options.skipAuth && !token) {
+    handleExpiredSession();
+    throw new ApiError(401, 'unauthorized', 'Sign in to continue.');
+  }
   let res = await doFetch(token);
+  requireCurrent();
 
   if (res.status === 401 && !options.skipAuth) {
-    const refreshed = await refreshAccessToken(fetchImpl);
+    const current = getSession({ allowExpiredWithRefresh: true });
+    // Reuse a rotation by a concurrent same-session request; never borrow a different login.
+    const refreshed = current?.accessToken !== token && current?.accessToken
+      ? current
+      : current?.refreshToken ? await refreshAccessToken(fetchImpl) : null;
+    requireCurrent();
     if (refreshed?.accessToken) {
       res = await doFetch(refreshed.accessToken);
+      requireCurrent();
     }
   }
 
@@ -54,6 +73,7 @@ export async function apiRequest(path, options = {}) {
   }
 
   const data = await res.json().catch(() => ({}));
+  requireCurrent();
 
   if (!res.ok) {
     if (res.status === 401 && !options.skipAuth) {
@@ -68,6 +88,22 @@ export async function apiRequest(path, options = {}) {
   }
 
   return data;
+}
+
+async function exportCsv(path) {
+  const generation = getAuthGeneration();
+  const requireCurrent = () => {
+    if (generation !== getAuthGeneration()) throw new ApiError(401, 'session_changed', 'Your session changed. Please retry from the current page.');
+  };
+  const token = await getValidAccessToken(fetch);
+  requireCurrent();
+  if (!token) throw new ApiError(401, 'unauthorized', 'Sign in to continue.');
+  const res = await fetch(`${getApiBaseUrl()}${path}`, { headers: { Authorization: `Bearer ${token}` } });
+  requireCurrent();
+  if (!res.ok) throw new ApiError(res.status, 'export_failed', 'Failed to export CSV');
+  const csv = await res.text();
+  requireCurrent();
+  return csv;
 }
 
 export const teleCoreApi = {
@@ -153,14 +189,7 @@ export const teleCoreApi = {
       method: 'POST',
       body: { resolution },
     }),
-  exportCampaignCsv: async (id) => {
-    const token = await getValidAccessToken(fetch);
-    const res = await fetch(`${getApiBaseUrl()}/api/v1/campaigns/${encodeURIComponent(id)}/export.csv`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    });
-    if (!res.ok) throw new ApiError(res.status, 'export_failed', 'Failed to export campaign CSV');
-    return res.text();
-  },
+  exportCampaignCsv: (id) => exportCsv(`/api/v1/campaigns/${encodeURIComponent(id)}/export.csv`),
 
   // TC-05 Call Intelligence, Analytics, Leads & Follow-ups
   getSessionIntelligence: (id) => apiRequest(`/api/v1/sessions/${encodeURIComponent(id)}/intelligence`),
@@ -170,12 +199,7 @@ export const teleCoreApi = {
     const qs = new URLSearchParams(
       Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== ''),
     ).toString();
-    const token = await getValidAccessToken(fetch);
-    const res = await fetch(`${getApiBaseUrl()}/api/v1/sessions/export.csv${qs ? `?${qs}` : ''}`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    });
-    if (!res.ok) throw new ApiError(res.status, 'export_failed', 'Failed to export call history CSV');
-    return res.text();
+    return exportCsv(`/api/v1/sessions/export.csv${qs ? `?${qs}` : ''}`);
   },
   getAnalytics: (params = {}) => {
     const qs = new URLSearchParams(
