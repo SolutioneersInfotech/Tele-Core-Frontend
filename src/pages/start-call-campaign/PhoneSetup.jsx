@@ -7,7 +7,7 @@ const link = 'text-sm font-semibold text-primary underline';
 const names = { twilio: 'Twilio', plivo: 'Plivo', exotel: 'Exotel' };
 const carrierFields = {
   plivo: [['accountSid','Auth ID','Plivo Auth ID',true],['authToken','Auth Token','Plivo token',true],['from','Approved caller number','+1…',true]],
-  exotel: [['accountSid','Account SID','Exotel SID',true],['apiKey','API key','Exotel key',true],['authToken','API token','Exotel token',true],['from','ExoPhone','Caller ID',true],['flowId','Hosted flow ID','App ID',true]],
+  exotel: [['accountSid','Account SID','Exotel SID',true],['apiKey','API key','Exotel key',true],['authToken','API token','Exotel token',true],['from','ExoPhone','Assigned number, e.g. +91…',true],['flowId','Hosted flow ID','ID only, not the flow URL',true]],
 };
 const fields = [
   ['accountSid', 'Account SID', 'AC…', true],
@@ -118,7 +118,7 @@ export default function PhoneSetup({ onChange, locked }) {
     }
     setBusy(true);
     setError('');
-    form.reset();
+    inform('');
     try {
       const next = await request('connect', { ...values, provider,
         ...(provider === 'exotel' && streamPassword ? { streamPassword } : {}),
@@ -133,6 +133,9 @@ export default function PhoneSetup({ onChange, locked }) {
       } catch {
         setError('Browser storage is unavailable. This temporary connection lasts until you leave this screen.');
       }
+      // Keep inputs only in the current form on a failed validation/verification.
+      // Clear credentials as soon as a confirmed connection is accepted.
+      form.reset();
       apply(next);
     } catch (err) {
       setError(['verification_failed', 'invalid_provider', 'vault_unavailable'].includes(err.code)

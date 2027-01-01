@@ -5,6 +5,7 @@ function setupMockApi(page, options = {}) {
   const contacts = [];
   const templates = [];
   const sessions = [];
+  let failedExotelStream;
 
   return page.route('http://localhost:8080/api/v1/**', async (route) => {
     const url = new URL(route.request().url());
@@ -112,7 +113,22 @@ function setupMockApi(page, options = {}) {
       return route.fulfill({ json: { configured: false } });
     }
     if (path === '/api/v1/telephony/connect') {
-      expect(route.request().postDataJSON().mode).toBe('tab');
+      const body=route.request().postDataJSON();
+      if(body.provider==='exotel') {
+        expect(body.streamPassword).toMatch(/^[a-f0-9]{64}$/);
+        expect(body.accountSid).toBe('fixture-account');
+        expect(body.apiKey).toBe('fixture-key');
+        expect(body.authToken).toBe('fixture-token');
+        expect(body.flowId).toBe('123');
+        if(body.from==='invalid-phone') {
+          failedExotelStream=body.streamPassword;
+          return route.fulfill({status:400,json:{code:'invalid_provider',message:'Enter your assigned ExoPhone as a phone number.'}});
+        }
+        expect(body.from).toBe('+918000000000');
+        expect(body.streamPassword).toBe(failedExotelStream);
+        return route.fulfill({json:{configured:true,provider:'exotel',mode:'memory',masked:'••••0000',voicebot:true,ref:'fixture-exotel'}});
+      }
+      expect(body.mode).toBe('tab');
       return route.fulfill({ json: { configured: true, mode: 'tab', masked: '••••0006', ref: 'test-handle' } });
     }
     if (path === '/api/v1/calls/test' && method === 'POST') {
@@ -259,6 +275,23 @@ test('OIDC callback, agent/contact CRUD, guided test call, transcript viewing, a
   await expect(page.getByRole('button', {name:'Verify and connect Exotel'})).toBeDisabled();
   await page.getByLabel(/I saved this URL/).check();
   await expect(page.getByRole('button', {name:'Verify and connect Exotel'})).toBeEnabled();
+  await page.getByLabel('Account SID', {exact:true}).fill('fixture-account');
+  await page.getByLabel('API key', {exact:true}).fill('fixture-key');
+  await page.getByLabel('API token', {exact:true}).fill('fixture-token');
+  await page.getByLabel('ExoPhone', {exact:true}).fill('invalid-phone');
+  await page.getByLabel('Hosted flow ID', {exact:true}).fill('123');
+  await page.getByRole('button', {name:'Verify and connect Exotel'}).click();
+  await expect(page.getByText('Enter your assigned ExoPhone as a phone number.')).toBeVisible();
+  await expect(page.getByLabel('Account SID', {exact:true})).toHaveValue('fixture-account');
+  await expect(page.getByLabel('API token', {exact:true})).toHaveValue('fixture-token');
+  await expect(page.getByLabel('Hosted flow ID', {exact:true})).toHaveValue('123');
+  await expect(page.getByLabel(/I saved this URL/)).toBeChecked();
+  expect(await page.evaluate(()=>sessionStorage.getItem('telecore.phone.reference'))).toBeNull();
+  await page.getByLabel('ExoPhone', {exact:true}).fill('+918000000000');
+  await page.getByRole('button', {name:'Verify and connect Exotel'}).click();
+  await expect(page.getByText('Exotel · ••••0000')).toBeVisible();
+  await expect(page.getByLabel('API token', {exact:true})).toHaveCount(0);
+  await page.getByRole('button', {name:'Change connection'}).click();
   await page.getByLabel('Telephony provider').selectOption('plivo');
   await expect(page.getByLabel('Auth ID')).toBeVisible();
   await page.getByLabel('Telephony provider').selectOption('twilio');
