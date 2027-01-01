@@ -1,487 +1,493 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet';
-import { AnimatePresence, motion } from 'framer-motion';
 import {
-  ShieldCheck,
-  FileText,
   ArrowRight,
-  CheckCircle2,
-  Calendar,
-  Users,
-  Sparkles,
   Bot,
-  UserCheck,
-  PhoneCall,
-  AudioLines,
+  Calendar,
+  CheckCircle2,
+  Code2,
+  Globe2,
   Lock,
-  Gauge,
+  Pause,
+  PhoneCall,
+  PhoneIncoming,
+  Play,
+  RotateCcw,
+  ShieldCheck,
+  Sparkles,
+  Volume2,
+  VolumeX,
+  Workflow,
+  ChevronDown,
 } from 'lucide-react';
+import PublicLayout from '../../components/PublicLayout';
 import Button from '../../components/ui/Button';
+import { getSession } from '../../lib/auth';
+import { SOLUTIONS } from '../../data/solutionsData';
 
-const USE_CASES = [
+const DEMO_SCENARIOS = SOLUTIONS.slice(0, 4).map((s) => ({
+  id: s.slug,
+  label: s.name,
+  turns: s.sampleCall,
+  extracted: s.extracted,
+}));
+
+const CAPABILITIES = [
+  { icon: PhoneIncoming, title: 'Inbound & Outbound AI Calling', desc: 'Automate outbound lead qualification and 24/7 inbound reception with DTMF/speech IVR and human supervisor transfer.' },
+  { icon: Globe2, title: 'Multilingual Conversations', desc: 'Speak naturally in Indian English (en-IN), Hindi, and Hinglish using Google Cloud (WaveNet/Neural2/Chirp 3 HD) or Sarvam AI.' },
+  { icon: Sparkles, title: 'Call Intelligence & Extraction', desc: 'Persist structured summaries, sentiment, objections, callbacks, and custom per-agent extraction schemas after every call.' },
+  { icon: Workflow, title: 'Automated Follow-ups', desc: 'Trigger event-driven workflows with conditions, delays, human approval gates, and channel-specific consent enforcement.' },
+  { icon: Lock, title: 'Security, Consent & Privacy', desc: 'Tenant-isolated MongoDB persistence, AES-256-GCM encrypted credentials, explicit opt-out enforcement, RBAC, and audit logs.' },
+  { icon: Code2, title: 'Developer API & Webhooks', desc: 'Versioned /api/v1 OpenAPI 3.1 contract, scoped SHA-256 API keys, and SSRF-protected HMAC-SHA256 signed webhooks.' },
+];
+
+const DRAFT_PLANS = [
   {
-    icon: Users,
-    title: 'Outbound Lead Qualification',
-    description:
-      'Engage inbound leads within minutes, qualify budget and timeline, and capture structured intent in persistent transcripts.',
+    name: 'Free / Sandbox',
+    badge: 'Draft Beta',
+    summary: 'Explore agents, browser simulation, dry-run campaigns, and API contracts with zero carrier charges.',
+    highlights: ['Browser voice simulator & inbound simulator', 'Dry-run campaigns & workflow testing', 'BYOK telephony & AI keys supported'],
   },
   {
-    icon: Calendar,
-    title: 'Appointment Reminders',
-    description:
-      'Confirm upcoming consultations, demos, or service visits in Indian English, Hindi, or Hinglish with automatic reschedule handling.',
+    name: 'Starter & Professional',
+    badge: 'Beta Pricing TBD',
+    summary: 'For growing teams running permitted outbound campaigns, inbound IVR lines, CRM sync, and call intelligence.',
+    highlights: ['Multi-provider telephony (Twilio, Plivo, Exotel)', 'HubSpot, Zoho CRM, Google Sheets & REST sync', '8-role RBAC & governance audit logs'],
   },
   {
-    icon: Sparkles,
-    title: 'Customer Follow-ups',
-    description:
-      'Check in after onboarding or support tickets with consistent, polite voice agents and clear call outcomes.',
+    name: 'Business & Enterprise',
+    badge: 'Contact Sales',
+    summary: 'Custom concurrency ceilings, private S3/R2 encrypted recordings, dedicated onboarding, and managed allowances.',
+    highlights: ['Private R2/S3 AES-256-GCM call recordings', 'Dedicated quota & spending ceilings', 'BYOK or Platform-Managed billing models'],
   },
 ];
 
-const WORKFLOW_STEPS = [
+const FAQS = [
   {
-    title: 'Create & version an AI Agent',
-    detail: 'Configure prompt, greeting, language, and Google or Sarvam voice.',
-    badge: 'Agent v1',
-    icon: Bot,
-    preview: {
-      heading: 'Lead Qualifier Agent',
-      sub: 'en-IN • Google WaveNet • v1',
-      rows: [
-        { label: 'Greeting', value: 'Hi! Calling to follow up on your inquiry.' },
-        { label: 'Objective', value: 'Confirm interest & book a demo' },
-      ],
-      status: 'Ready to dial',
-    },
+    q: 'Are the demos on this page live phone calls?',
+    a: 'No. The interactive demo on this page and the in-app browser/inbound simulators are deterministic simulations that never place live PSTN calls or incur carrier charges.',
   },
   {
-    title: 'Add a Contact with E.164 phone',
-    detail: 'Store verified contact details and explicit consent status.',
-    badge: 'Contact',
-    icon: Users,
-    preview: {
-      heading: 'Riya Sharma',
-      sub: '+91 98765 43210 • E.164 Valid',
-      rows: [
-        { label: 'Company', value: 'Acme Retail Pvt. Ltd.' },
-        { label: 'Use Case', value: 'Demo follow-up' },
-      ],
-      status: 'Profile verified',
-    },
+    q: 'How do platform fees differ from telephony and AI provider charges?',
+    a: 'TeleAI supports two models: Customer-Managed (BYOK), where you connect your own Twilio/Plivo/Exotel and AI credentials and pay providers directly while TeleAI charges only the platform subscription; and Platform-Managed, where TeleAI manages provider usage with explicit allowances and spending ceilings.',
   },
   {
-    title: 'Review consent & opt-out status',
-    detail: 'TeleAI blocks any call unless consent is granted and opt-out is false.',
-    badge: 'Consent Check',
-    icon: UserCheck,
-    preview: {
-      heading: 'Pre-Call Compliance Gate',
-      sub: 'Automatic opt-out & consent enforcement',
-      rows: [
-        { label: 'Consent Status', value: 'Granted' },
-        { label: 'Opt-Out List', value: 'Clear (Not opted out)' },
-      ],
-      status: 'Permitted to call',
-    },
+    q: 'How does TeleAI enforce calling consent and opt-outs?',
+    a: 'Every outbound dial verifies explicit contact consent and checks the tenant suppression list immediately before dialing. Explicit opt-outs suppress future calls immediately, and voice consent never authorizes WhatsApp or email follow-ups.',
   },
   {
-    title: 'Initiate a permitted test or outbound call',
-    detail: 'One-click idempotent dialing with max duration limits.',
-    badge: 'Live Call',
-    icon: PhoneCall,
-    preview: {
-      heading: 'Outbound Call Active',
-      sub: 'Duplicate guard enabled • Max 600s',
-      rows: [
-        { label: 'Voice Engine', value: 'ConversationEngine + TTS' },
-        { label: 'Call Mode', value: 'Single Permitted Test Call' },
-      ],
-      status: 'In Progress',
-      waveform: true,
-    },
-  },
-  {
-    title: 'Review outcome & ordered transcript',
-    detail: 'Inspect call duration, status, and turn-by-turn transcript.',
-    badge: 'Transcript',
-    icon: FileText,
-    preview: {
-      heading: 'Call Completed • 42s',
-      sub: 'Outcome: Qualified for Demo',
-      rows: [
-        { label: 'Assistant', value: 'Would Tuesday at 3 PM work for a quick demo?' },
-        { label: 'Contact', value: 'Yes, Tuesday afternoon works well.' },
-      ],
-      status: 'Saved to tenant history',
-    },
-  },
-];
-
-const COMPLIANCE_CARDS = [
-  {
-    number: '01',
-    icon: Lock,
-    title: 'Centralized Identity & Strict Tenant Isolation',
-    description:
-      'Protected by Secureflow by Solutioneers (OIDC PKCE + RS256 JWKS). Every agent, contact, call session, and transcript is strictly scoped to your organization and owner—no cross-tenant leakage.',
-    highlight: 'RS256 • JWKS • Zero Local Passwords',
-    accentBg: 'bg-[#0f4641] text-white',
-    pillBg: 'bg-[#5ce1e6] text-[#061c1a]',
-  },
-  {
-    number: '02',
-    icon: ShieldCheck,
-    title: 'Explicit Consent & Opt-Out Enforcement',
-    description:
-      'Every outbound call passes a server-side consent gate before dialing. Contacts with pending/revoked consent or opted-out phone numbers are automatically rejected.',
-    highlight: 'Pre-Dial Gate • Opt-Out Blocking',
-    accentBg: 'bg-[#0b6e6c] text-white',
-    pillBg: 'bg-white text-[#061c1a]',
-  },
-  {
-    number: '03',
-    icon: AudioLines,
-    title: 'Vendor-Independent Speech & Secure Media',
-    description:
-      'Run Google Cloud TTS by default or select Sarvam AI Bulbul v4 Flash per agent for Indian English, Hindi, and Hinglish. Temporary playback audio uses short-lived signed URLs and auto-purges.',
-    highlight: 'Google Default • Sarvam Optional • Signed Audio',
-    accentBg: 'bg-[#124e4c] text-white',
-    pillBg: 'bg-[#5ce1e6] text-[#061c1a]',
-  },
-  {
-    number: '04',
-    icon: Gauge,
-    title: 'Transcripts, Duration Limits & Cost Ceilings',
-    description:
-      'Ordered per-session transcripts are persisted with ownership checks while audio recordings remain disabled by default. Atomic concurrency limits, max call durations, and monthly cost ceilings protect your budget.',
-    highlight: 'Concurrency Guards • Cost Ceilings • 600s Max',
-    accentBg: 'bg-[#559e9d] text-white',
-    pillBg: 'bg-[#061c1a] text-[#5ce1e6]',
+    q: 'Can external CRMs or internal apps integrate with TeleAI?',
+    a: 'Yes. TeleAI exposes a versioned /api/v1 REST API documented via OpenAPI 3.1, supports OAuth M2M and scoped tenant API keys, and delivers HMAC-SHA256 signed outbound webhooks.',
   },
 ];
 
 const LandingPage = () => {
-  const [activeStep, setActiveStep] = useState(0);
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setActiveStep((prev) => (prev + 1) % WORKFLOW_STEPS.length);
-    }, 3400);
-    return () => clearInterval(timer);
+  const isAuthenticated = useMemo(() => {
+    const sess = getSession();
+    return Boolean(sess && sess.accessToken && (!sess.expiresAt || sess.expiresAt > Date.now()));
   }, []);
 
-  const currentStep = WORKFLOW_STEPS[activeStep];
-  const PreviewIcon = currentStep.icon;
+  // Interactive simulated call state
+  const [scenarioIdx, setScenarioIdx] = useState(0);
+  const [visibleTurns, setVisibleTurns] = useState(1);
+  const [playing, setPlaying] = useState(false);
+  const [audioOn, setAudioOn] = useState(false);
+  const [openFaq, setOpenFaq] = useState(0);
+  const timerRef = useRef(null);
+
+  const scenario = DEMO_SCENARIOS[scenarioIdx];
+
+  useEffect(() => {
+    if (!playing) return undefined;
+    if (visibleTurns >= scenario.turns.length) {
+      setPlaying(false);
+      return undefined;
+    }
+    timerRef.current = setTimeout(() => {
+      const nextIdx = visibleTurns;
+      setVisibleTurns((v) => v + 1);
+      if (audioOn && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        try {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(scenario.turns[nextIdx].text);
+          utter.lang = 'en-IN';
+          window.speechSynthesis.speak(utter);
+        } catch {
+          // ignore browser speech synthesis restriction
+        }
+      }
+    }, 1800);
+    return () => clearTimeout(timerRef.current);
+  }, [playing, visibleTurns, scenario, audioOn]);
+
+  const handleSelectScenario = (idx) => {
+    clearTimeout(timerRef.current);
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try { window.speechSynthesis.cancel(); } catch { /* noop */ }
+    }
+    setScenarioIdx(idx);
+    setVisibleTurns(1);
+    setPlaying(false);
+  };
+
+  const handlePlayToggle = () => {
+    if (visibleTurns >= scenario.turns.length) {
+      setVisibleTurns(1);
+      setPlaying(true);
+    } else {
+      setPlaying((p) => !p);
+    }
+  };
+
+  const handleResetDemo = () => {
+    clearTimeout(timerRef.current);
+    setPlaying(false);
+    setVisibleTurns(1);
+  };
+
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareApplication',
+    name: 'TeleAI',
+    applicationCategory: 'BusinessApplication',
+    operatingSystem: 'Web',
+    url: 'https://teleai.solutioneers.in',
+    description:
+      'Independent, multi-tenant AI voice communication SaaS for inbound & outbound calling, IVR, lead qualification, call intelligence, and workflow automation.',
+  };
 
   return (
-    <>
+    <PublicLayout>
       <Helmet>
-        <title>TeleAI — AI Voice Agent SaaS for Outbound Calls</title>
+        <title>TeleAI — AI Voice Agent Platform for Inbound &amp; Outbound Business Calling</title>
         <meta
           name="description"
-          content="Tenant-isolated AI voice-agent SaaS for outbound lead qualification, appointment reminders, and customer follow-ups."
+          content="Deploy tenant-isolated AI voice agents for outbound lead qualification, appointment reminders, inbound IVR, call intelligence, and CRM automation."
         />
+        <link rel="canonical" href="https://teleai.solutioneers.in/" />
+        <meta property="og:title" content="TeleAI — AI Voice Agent Platform for Business Calling" />
+        <meta
+          property="og:description"
+          content="Automate inbound and outbound voice calls with consent enforcement, multilingual speech, structured extraction, and CRM sync."
+        />
+        <meta property="og:url" content="https://teleai.solutioneers.in/" />
+        <script type="application/ld+json">{JSON.stringify(jsonLd)}</script>
       </Helmet>
 
-      <div className="min-h-screen bg-background text-foreground flex flex-col">
-        {/* Top Navigation */}
-        <header className="border-b border-border bg-card/90 backdrop-blur sticky top-0 z-40">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-            <Link to="/" className="flex items-center gap-2.5 font-semibold text-lg">
-              <img src="/logo.svg" alt="TeleAI" className="w-9 h-9 rounded-full" />
-              <span>TeleAI</span>
-            </Link>
-
-            <nav className="flex items-center gap-3">
-              <a
-                href="#use-cases"
-                className="hidden sm:inline-block text-sm text-muted-foreground hover:text-foreground px-3 py-2"
-              >
-                Use Cases
-              </a>
-              <a
-                href="#workflow"
-                className="hidden sm:inline-block text-sm text-muted-foreground hover:text-foreground px-3 py-2"
-              >
-                How It Works
-              </a>
-              <a
-                href="#compliance"
-                className="hidden sm:inline-block text-sm text-muted-foreground hover:text-foreground px-3 py-2"
-              >
-                Security
-              </a>
-              <Link to="/login">
-                <Button variant="default" size="sm">
-                  Sign In
+      {/* Hero */}
+      <section className="relative overflow-hidden border-b border-border bg-gradient-to-b from-primary/5 via-background to-background">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 lg:py-22 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+          <div className="lg:col-span-7 space-y-6">
+            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-primary/10 text-primary border border-primary/20">
+              <ShieldCheck size={14} /> Consent-First, Tenant-Isolated AI Voice SaaS
+            </span>
+            <h1 className="text-4xl sm:text-5xl font-bold tracking-tight text-foreground leading-tight">
+              AI Voice Agents Built for Real Business Calling
+            </h1>
+            <p className="text-base sm:text-lg text-muted-foreground max-w-2xl leading-relaxed">
+              Automate outbound lead qualification, appointment reminders, customer follow-ups, and 24/7 inbound IVR with human handoff—complete with ordered transcripts, structured call intelligence, and CRM sync.
+            </p>
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <Link to={isAuthenticated ? '/dashboard' : '/login'}>
+                <Button size="lg">
+                  {isAuthenticated ? 'Open Dashboard' : 'Get Started'} <ArrowRight size={16} className="ml-1.5" />
                 </Button>
               </Link>
-            </nav>
+              <a href="#demo">
+                <Button size="lg" variant="outline">
+                  Try Interactive Demo
+                </Button>
+              </a>
+            </div>
+            <div className="flex flex-wrap gap-x-6 gap-y-2 text-xs text-muted-foreground pt-2">
+              <span className="inline-flex items-center gap-1.5"><CheckCircle2 size={14} className="text-primary" /> Twilio, Plivo &amp; Exotel</span>
+              <span className="inline-flex items-center gap-1.5"><CheckCircle2 size={14} className="text-primary" /> English, Hindi &amp; Hinglish</span>
+              <span className="inline-flex items-center gap-1.5"><CheckCircle2 size={14} className="text-primary" /> BYOK or Managed Usage</span>
+            </div>
           </div>
-        </header>
 
-        {/* Hero Section */}
-        <main className="flex-1">
-          <section className="max-w-6xl mx-auto px-4 sm:px-6 py-16 sm:py-24">
-            <div className="max-w-3xl">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-muted text-primary text-xs font-medium mb-6">
-                <ShieldCheck className="w-4 h-4" />
-                <span>Tenant-Isolated AI Voice Infrastructure</span>
+          {/* Product Preview Card */}
+          <div className="lg:col-span-5">
+            <div className="bg-card border border-border rounded-2xl shadow-sm p-5 space-y-4">
+              <div className="flex items-center justify-between border-b border-border pb-3">
+                <div>
+                  <div className="text-xs font-semibold text-primary uppercase">Illustrative Product Preview</div>
+                  <div className="font-semibold text-foreground text-sm">Campaign &amp; Call Intelligence Console</div>
+                </div>
+                <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-medium">Dry-Run Safe</span>
               </div>
-              <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-foreground leading-tight">
-                AI Voice Agents for Lead Qualification, Reminders &amp; Follow-ups
-              </h1>
-              <p className="mt-5 text-base sm:text-lg text-muted-foreground leading-relaxed">
-                Set up your voice agent, manage opted-in contacts, launch compliant outbound calls, and review turn-by-turn transcripts, all protected by Secureflow
-              </p>
-
-              <div className="mt-8 flex flex-wrap items-center gap-4">
-                <Link to="/login">
-                  <Button variant="default" size="lg" className="gap-2">
-                    <span>Sign In with Secureflow</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </Button>
-                </Link>
-                <a href="#workflow">
-                  <Button variant="outline" size="lg">
-                    View Guided Workflow
-                  </Button>
-                </a>
-              </div>
-            </div>
-          </section>
-
-          {/* MVP Use Cases */}
-          <section id="use-cases" className="border-t border-border bg-card py-16">
-            <div className="max-w-6xl mx-auto px-4 sm:px-6">
-              <h2 className="text-2xl font-bold text-foreground">Built for Small Business Voice Workflows</h2>
-              <p className="text-muted-foreground mt-2 max-w-2xl">
-                Focused, reliable outbound voice automation without enterprise complexity.
-              </p>
-
-              <div className="mt-10 grid grid-cols-1 md:grid-cols-3 gap-6">
-                {USE_CASES.map((item) => {
-                  const IconComponent = item.icon;
-                  return (
-                    <div
-                      key={item.title}
-                      className="bg-background border border-border rounded-xl p-6 shadow-sm"
-                    >
-                      <div className="w-10 h-10 rounded-lg bg-muted text-primary flex items-center justify-center mb-4">
-                        <IconComponent className="w-5 h-5" />
-                      </div>
-                      <h3 className="text-lg font-semibold text-foreground">{item.title}</h3>
-                      <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
-                        {item.description}
-                      </p>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </section>
-
-          {/* Animated 5-Step Guided Workflow */}
-          <section id="workflow" className="border-t border-border py-16 sm:py-20">
-            <div className="max-w-6xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 items-stretch">
-              <div className="lg:col-span-6 flex flex-col justify-between">
-                <h2 className="text-2xl sm:text-3xl font-bold text-foreground">Simple 5-Step Guided Workflow</h2>
-                <p className="text-muted-foreground mt-2">
-                  Go from setup to your first verified test call in minutes.
-                </p>
-
-                <ol className="mt-6 space-y-2.5">
-                  {WORKFLOW_STEPS.map((step, idx) => {
-                    const isActive = idx === activeStep;
-                    return (
-                      <li key={step.title}>
-                        <button
-                          type="button"
-                          onClick={() => setActiveStep(idx)}
-                          className={`w-full text-left flex items-start gap-3 p-3 rounded-xl border transition-all duration-300 ${
-                            isActive
-                              ? 'bg-card border-primary shadow-sm'
-                              : 'bg-transparent border-transparent hover:bg-muted/60'
-                          }`}
-                        >
-                          <span
-                            className={`flex-shrink-0 w-7 h-7 rounded-full text-xs font-semibold flex items-center justify-center mt-0.5 transition-colors ${
-                              isActive
-                                ? 'bg-[#0b6e6c] text-white ring-4 ring-[#5ce1e6]/40'
-                                : 'bg-muted text-muted-foreground'
-                            }`}
-                          >
-                            {idx + 1}
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <div className={`text-sm font-semibold ${isActive ? 'text-foreground' : 'text-muted-foreground'}`}>
-                              {step.title}
-                            </div>
-                            <div className="text-xs text-muted-foreground mt-0.5">
-                              {step.detail}
-                            </div>
-                          </div>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ol>
-              </div>
-
-              {/* Animated Step Preview Stage */}
-              <div className="lg:col-span-6 flex">
-                <div className="relative w-full h-full rounded-2xl bg-gradient-to-br from-[#dff3f2] via-[#e8f7f7] to-[#cbe8e8] p-6 sm:p-8 shadow-md border border-[#9fd0ce] overflow-hidden min-h-[380px] flex flex-col justify-between">
-                  {/* Subtle Cyan Glow */}
-                  <div className="pointer-events-none absolute -top-20 -right-20 w-56 h-56 rounded-full bg-[#5ce1e6]/25 blur-3xl" />
-
-                  <div className="flex items-center justify-between relative z-10">
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0b6e6c] text-white text-xs font-semibold">
-                      Step {activeStep + 1} of 5 &bull; {currentStep.badge}
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      {WORKFLOW_STEPS.map((s, idx) => (
-                        <button
-                          key={s.badge}
-                          type="button"
-                          aria-label={`Show step ${idx + 1}`}
-                          onClick={() => setActiveStep(idx)}
-                          className={`h-1.5 rounded-full transition-all duration-300 ${
-                            idx === activeStep ? 'w-6 bg-[#0b6e6c]' : 'w-1.5 bg-[#0b6e6c]/25 hover:bg-[#0b6e6c]/50'
-                          }`}
-                        />
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="relative z-10 my-auto pt-6">
-                    <AnimatePresence mode="wait">
-                      <motion.div
-                        key={activeStep}
-                        initial={{ opacity: 0, y: 12 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -12 }}
-                        transition={{ duration: 0.3, ease: 'easeOut' }}
-                        className="rounded-xl bg-white text-[#061c1a] p-5 sm:p-6 shadow-sm border border-[#cbe3e2] min-h-[250px] flex flex-col justify-between gap-4"
-                      >
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-lg bg-[#e3f2f2] text-[#0b6e6c] flex items-center justify-center flex-shrink-0">
-                            <PreviewIcon className="w-5 h-5" />
-                          </div>
-                          <div>
-                            <h3 className="font-semibold text-sm sm:text-base">{currentStep.preview.heading}</h3>
-                            <p className="text-xs text-[#436564]">{currentStep.preview.sub}</p>
-                          </div>
-                        </div>
-
-                        <div className="space-y-2.5 flex-1 flex flex-col justify-center">
-                          {currentStep.preview.rows.map((row) => (
-                            <div
-                              key={row.label}
-                              className="flex items-center justify-between gap-3 rounded-lg bg-[#f3fafa] border border-[#cbe3e2] px-3 py-2.5 text-xs"
-                            >
-                              <span className="font-medium text-[#436564]">{row.label}</span>
-                              <span className="text-right font-medium text-[#061c1a] truncate">{row.value}</span>
-                            </div>
-                          ))}
-
-                          {currentStep.preview.waveform && (
-                            <div className="flex items-center justify-center gap-1.5 pt-2">
-                              {[12, 24, 18, 30, 14, 26, 20, 10, 22].map((h, i) => (
-                                <motion.span
-                                  key={i}
-                                  animate={{ scaleY: [0.4, 1, 0.5] }}
-                                  transition={{
-                                    repeat: Infinity,
-                                    duration: 0.9,
-                                    delay: i * 0.08,
-                                    ease: 'easeInOut',
-                                  }}
-                                  style={{ height: `${h}px` }}
-                                  className="w-1.5 rounded-full bg-[#0b6e6c] origin-center"
-                                />
-                              ))}
-                            </div>
-                          )}
-                        </div>
-
-                        <div className="flex items-center gap-2 text-xs font-semibold text-[#0b6e6c]">
-                          <CheckCircle2 className="w-4 h-4" />
-                          <span>{currentStep.preview.status}</span>
-                        </div>
-                      </motion.div>
-                    </AnimatePresence>
-                  </div>
+              <div className="grid grid-cols-3 gap-2.5 text-center">
+                <div className="rounded-lg bg-muted/60 p-2.5">
+                  <div className="text-xs text-muted-foreground">Calling Window</div>
+                  <div className="font-bold text-sm text-foreground mt-0.5">IST 09–19</div>
+                </div>
+                <div className="rounded-lg bg-muted/60 p-2.5">
+                  <div className="text-xs text-muted-foreground">Consent Gate</div>
+                  <div className="font-bold text-sm text-emerald-700 mt-0.5">Enforced</div>
+                </div>
+                <div className="rounded-lg bg-muted/60 p-2.5">
+                  <div className="text-xs text-muted-foreground">Concurrency</div>
+                  <div className="font-bold text-sm text-foreground mt-0.5">Bounded</div>
                 </div>
               </div>
-            </div>
-          </section>
-
-          {/* Separate Scroll-Stacking Compliance & Cost Controls Section */}
-          <section id="compliance" className="border-t border-border bg-card py-16 sm:py-24">
-            <div className="max-w-4xl mx-auto px-4 sm:px-6">
-              <div className="text-center max-w-2xl mx-auto mb-12">
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-muted text-primary text-xs font-medium mb-4">
-                  <ShieldCheck className="w-4 h-4" />
-                  <span>Built-In Compliance &amp; Cost Controls</span>
+              <div className="rounded-lg border border-border p-3 space-y-1.5 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-medium text-foreground">Post-Call Extraction</span>
+                  <span className="text-primary font-medium">Qualified</span>
                 </div>
-                <h2 className="text-2xl sm:text-4xl font-bold text-foreground">
-                  Safeguards Stacked Into Every Call
-                </h2>
-                <p className="text-muted-foreground mt-3 text-sm sm:text-base">
-                  Scroll to inspect each layer of authentication, consent, media security, and budget protection.
+                <p className="text-muted-foreground">
+                  Structured summary, sentiment, callback schedule, and CRM sync ready immediately after call completion.
                 </p>
               </div>
-
-              <div className="space-y-8 pb-12">
-                {COMPLIANCE_CARDS.map((card, idx) => {
-                  const CardIcon = card.icon;
-                  return (
-                    <motion.div
-                      key={card.number}
-                      initial={{ opacity: 0.85, y: 24 }}
-                      whileInView={{ opacity: 1, y: 0 }}
-                      viewport={{ once: true, amount: 0.25 }}
-                      transition={{ duration: 0.4, ease: 'easeOut' }}
-                      style={{ top: `${88 + idx * 24}px`, zIndex: 10 + idx }}
-                      className={`sticky rounded-2xl p-6 sm:p-8 shadow-xl border border-white/15 transition-transform ${card.accentBg}`}
-                    >
-                      <div className="flex flex-wrap items-start justify-between gap-4">
-                        <div className="flex items-center gap-3">
-                          <span className="text-2xl font-bold opacity-50 font-mono">{card.number}</span>
-                          <div className="w-11 h-11 rounded-xl bg-white/15 flex items-center justify-center">
-                            <CardIcon className="w-6 h-6" />
-                          </div>
-                        </div>
-                        <span className={`px-3 py-1 rounded-full text-xs font-semibold ${card.pillBg}`}>
-                          {card.highlight}
-                        </span>
-                      </div>
-
-                      <h3 className="mt-5 text-xl sm:text-2xl font-bold leading-snug">
-                        {card.title}
-                      </h3>
-                      <p className="mt-3 text-sm sm:text-base opacity-90 leading-relaxed max-w-2xl">
-                        {card.description}
-                      </p>
-                    </motion.div>
-                  );
-                })}
-              </div>
             </div>
-          </section>
-        </main>
+          </div>
+        </div>
+      </section>
 
-        <footer className="border-t border-border py-6 px-4 sm:px-6 text-center text-xs text-muted-foreground flex flex-col sm:flex-row items-center justify-center gap-3">
-          <span>TeleAI by Solutioneers Infotech Pvt. Ltd. &bull; Secured by Secureflow</span>
-          <span className="flex items-center gap-4">
-            <Link to="/privacy" className="hover:text-foreground underline">Privacy Policy</Link>
-            <Link to="/terms" className="hover:text-foreground underline">Terms of Service</Link>
+      {/* Interactive Simulated AI Call Demo */}
+      <section id="demo" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 space-y-6">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="space-y-1.5">
+            <span className="text-xs font-semibold uppercase tracking-wider text-primary">Interactive Simulation</span>
+            <h2 className="text-2xl sm:text-3xl font-bold text-foreground">Experience an AI Voice Conversation</h2>
+            <p className="text-sm text-muted-foreground">
+              Simulated transcript playback using browser speech synthesis when audio is enabled. No real phone calls are placed.
+            </p>
+          </div>
+          <span className="text-xs px-3 py-1 rounded-full bg-amber-100 text-amber-900 font-medium">
+            Simulated Demo • Zero Live Carrier Calls
           </span>
-        </footer>
-      </div>
-    </>
+        </div>
+
+        <div className="bg-card border border-border rounded-2xl p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="lg:col-span-4 space-y-4">
+            <div className="space-y-2">
+              <div className="text-xs font-semibold text-muted-foreground uppercase">Select Scenario</div>
+              <div className="flex flex-col gap-2">
+                {DEMO_SCENARIOS.map((sc, idx) => (
+                  <button
+                    key={sc.id}
+                    type="button"
+                    onClick={() => handleSelectScenario(idx)}
+                    className={`text-left px-3.5 py-2.5 rounded-lg text-sm font-medium border transition-colors ${
+                      idx === scenarioIdx
+                        ? 'bg-primary text-primary-foreground border-primary'
+                        : 'bg-background border-border text-foreground hover:bg-muted'
+                    }`}
+                  >
+                    {sc.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-2 pt-2">
+              <Button size="sm" onClick={handlePlayToggle}>
+                {playing ? <Pause size={14} className="mr-1.5" /> : <Play size={14} className="mr-1.5" />}
+                {playing ? 'Pause' : visibleTurns >= scenario.turns.length ? 'Replay' : 'Play Call'}
+              </Button>
+              <Button size="sm" variant="outline" onClick={handleResetDemo}>
+                <RotateCcw size={14} className="mr-1" /> Reset
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setAudioOn((a) => !a)}
+                aria-label={audioOn ? 'Mute demo audio' : 'Enable browser voice audio'}
+              >
+                {audioOn ? <Volume2 size={14} className="mr-1" /> : <VolumeX size={14} className="mr-1" />}
+                {audioOn ? 'Audio On' : 'Audio Off'}
+              </Button>
+            </div>
+          </div>
+
+          <div className="lg:col-span-8 flex flex-col justify-between space-y-4">
+            <div className="space-y-2.5 min-h-[240px]">
+              {scenario.turns.slice(0, visibleTurns).map((t, i) => (
+                <div
+                  key={i}
+                  className={`p-3.5 rounded-xl text-sm ${
+                    t.speaker === 'AI Agent'
+                      ? 'bg-primary/10 border border-primary/20 text-foreground'
+                      : 'bg-muted text-foreground ml-6'
+                  }`}
+                >
+                  <div className="text-[11px] font-semibold text-muted-foreground mb-0.5 flex items-center gap-1.5">
+                    {t.speaker === 'AI Agent' ? <Bot size={12} className="text-primary" /> : <PhoneCall size={12} />}
+                    {t.speaker}
+                  </div>
+                  <div>{t.text}</div>
+                </div>
+              ))}
+            </div>
+
+            <div className="pt-3 border-t border-border flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs font-medium text-muted-foreground">Live Structured Extraction:</div>
+              <div className="flex flex-wrap gap-2">
+                {Object.entries(scenario.extracted).map(([k, v]) => (
+                  <span key={k} className="text-xs px-2.5 py-1 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-900">
+                    <strong>{k}:</strong> {v}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Core Capabilities */}
+      <section id="product" className="bg-muted/30 border-y border-border py-16">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
+          <div className="max-w-2xl space-y-2">
+            <span className="text-xs font-semibold uppercase tracking-wider text-primary">Platform Capabilities</span>
+            <h2 className="text-2xl sm:text-3xl font-bold text-foreground">Everything Required for Production Voice Operations</h2>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {CAPABILITIES.map((c) => {
+              const IconComp = c.icon;
+              return (
+                <div key={c.title} className="bg-card border border-border rounded-xl p-5 space-y-2.5">
+                  <div className="w-9 h-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
+                    <IconComp size={18} />
+                  </div>
+                  <h3 className="font-semibold text-foreground">{c.title}</h3>
+                  <p className="text-sm text-muted-foreground leading-relaxed">{c.desc}</p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* Industry Solutions Grid */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 space-y-8">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="space-y-1.5">
+            <span className="text-xs font-semibold uppercase tracking-wider text-primary">Use Cases</span>
+            <h2 className="text-2xl sm:text-3xl font-bold text-foreground">Dedicated Solutions Across 8 Industries</h2>
+          </div>
+          <Link to="/solutions" className="text-sm font-medium text-primary hover:underline inline-flex items-center gap-1">
+            Explore all solutions <ArrowRight size={14} />
+          </Link>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {SOLUTIONS.map((s) => (
+            <Link
+              key={s.slug}
+              to={`/solutions/${s.slug}`}
+              className="bg-card border border-border rounded-xl p-4 hover:border-primary/50 transition-colors flex flex-col justify-between space-y-3"
+            >
+              <div className="space-y-1.5">
+                <h3 className="font-semibold text-foreground text-sm">{s.name}</h3>
+                <p className="text-xs text-muted-foreground">{s.tagline}</p>
+              </div>
+              <span className="text-xs text-primary font-medium inline-flex items-center gap-1">
+                Learn more <ArrowRight size={12} />
+              </span>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {/* Integrations & Developer API */}
+      <section id="integrations" className="bg-muted/30 border-y border-border py-16">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
+          <div className="space-y-4">
+            <span className="text-xs font-semibold uppercase tracking-wider text-primary">CRM &amp; Communication Ecosystem</span>
+            <h2 className="text-2xl font-bold text-foreground">Connect Your Stack Without Lock-In</h2>
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              Synchronize contacts, call summaries, dispositions, and opt-out states with HubSpot, Zoho CRM, Google Sheets, or any custom HTTPS REST API. Trigger consent-verified Email or WhatsApp follow-ups via visual workflow automations.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {['HubSpot CRM', 'Zoho CRM', 'Google Sheets', 'Generic REST', 'Email SMTP', 'WhatsApp Cloud', 'Webhooks'].map((name) => (
+                <span key={name} className="px-3 py-1 rounded-lg bg-card border border-border text-xs font-medium text-foreground">
+                  {name}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div id="developer-api" className="bg-card border border-border rounded-xl p-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-semibold text-foreground flex items-center gap-1.5">
+                <Code2 size={16} className="text-primary" /> Versioned Developer API (/api/v1)
+              </span>
+              <span className="text-[11px] px-2 py-0.5 rounded bg-primary/10 text-primary font-medium">OpenAPI 3.1</span>
+            </div>
+            <pre className="text-xs bg-muted/70 p-3.5 rounded-lg overflow-x-auto text-foreground">
+{`curl -X POST https://telecore.solutioneers.in/api/v1/sessions \\
+  -H "Authorization: Bearer <API_KEY_OR_M2M_TOKEN>" \\
+  -H "Idempotency-Key: req-001" \\
+  -H "Content-Type: application/json" \\
+  -d '{"language":"en-IN","consentGranted":true}'`}
+            </pre>
+            <p className="text-xs text-muted-foreground">
+              Supports Secureflow OIDC user sessions, OAuth M2M clients, and scoped tenant API keys with HMAC-SHA256 signed webhooks.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Pricing */}
+      <section id="pricing" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 space-y-8">
+        <div className="max-w-3xl space-y-2">
+          <span className="text-xs font-semibold uppercase tracking-wider text-primary">Transparent Architecture</span>
+          <h2 className="text-2xl sm:text-3xl font-bold text-foreground">Platform Plans &amp; BYOK Flexibility</h2>
+          <p className="text-sm text-muted-foreground">
+            TeleAI separates platform subscription fees from telephony and AI provider charges. Bring your own Twilio/Plivo/Exotel credentials (BYOK) or choose managed allowances once commercial billing opens.
+          </p>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          {DRAFT_PLANS.map((plan) => (
+            <div key={plan.name} className="bg-card border border-border rounded-xl p-6 flex flex-col justify-between space-y-5">
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-semibold text-lg text-foreground">{plan.name}</h3>
+                  <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-primary/10 text-primary font-medium">{plan.badge}</span>
+                </div>
+                <p className="text-sm text-muted-foreground">{plan.summary}</p>
+                <ul className="space-y-2 text-xs text-foreground pt-2">
+                  {plan.highlights.map((h) => (
+                    <li key={h} className="flex items-start gap-2">
+                      <CheckCircle2 size={14} className="text-primary shrink-0 mt-0.5" />
+                      <span>{h}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <Link to={isAuthenticated ? '/billing' : '/login'}>
+                <Button variant="outline" className="w-full" size="sm">
+                  {plan.badge === 'Contact Sales' ? 'Contact Sales / Request Access' : isAuthenticated ? 'Manage Plan' : 'Start in Beta'}
+                </Button>
+              </Link>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* FAQ */}
+      <section id="faq" className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-6">
+        <h2 className="text-2xl font-bold text-foreground text-center">Frequently Asked Questions</h2>
+        <div className="space-y-3">
+          {FAQS.map((item, idx) => (
+            <div key={item.q} className="bg-card border border-border rounded-xl overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setOpenFaq(openFaq === idx ? -1 : idx)}
+                className="w-full px-5 py-4 text-left flex items-center justify-between gap-4 font-medium text-sm text-foreground"
+              >
+                <span>{item.q}</span>
+                <ChevronDown size={16} className={`shrink-0 transition-transform ${openFaq === idx ? 'rotate-180' : ''}`} />
+              </button>
+              {openFaq === idx && (
+                <div className="px-5 pb-4 text-sm text-muted-foreground leading-relaxed">{item.a}</div>
+              )}
+            </div>
+          ))}
+        </div>
+      </section>
+    </PublicLayout>
   );
 };
 
