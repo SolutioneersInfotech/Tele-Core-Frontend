@@ -333,6 +333,6 @@ export async function logout({ redirectToIdp = true, fetchImpl = fetch } = {}) {
       window.location.replace(url.toString());
       return;
     }
-    window.location.replace('/login');
+    if (window.location.pathname !== '/login') window.location.replace('/login');
   }
 }

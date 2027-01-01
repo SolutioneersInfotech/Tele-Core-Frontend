@@ -320,10 +320,30 @@ test('expired refreshable session restores protected entry, and sign out blocks 
   expect(refreshes).toBe(1);
   await page.goto('/user-profile');
   await expect(page.getByRole('heading',{name:'Account & Session'})).toBeVisible();
+  const revoked = page.waitForResponse('https://auth.solutioneers.in/oauth/token/revocation');
   await page.getByRole('button',{name:'Sign Out',exact:true}).first().click();
+  expect((await revoked).ok()).toBe(true);
   await expect(page).toHaveURL(/\/login/);
+  await expect(page.getByRole('button',{name:/Continue with Secureflow/})).toBeVisible();
   expect(await page.evaluate(()=>sessionStorage.getItem('telecore_oidc_session'))).toBeNull();
   await page.goBack();
   await expect(page).toHaveURL(/\/login/);
   await expect(page.getByRole('button',{name:/Continue with Secureflow/})).toBeVisible();
+});
+
+test('near-expiry token without refresh cannot leave protected profile mounted', async ({page}) => {
+  let meRequests = 0;
+  await page.route('http://localhost:8080/api/v1/me', route => {
+    meRequests += 1;
+    return route.fulfill({status:401,json:{code:'unauthorized'}});
+  });
+  await page.goto('/');
+  await page.evaluate(() => sessionStorage.setItem('telecore_oidc_session', JSON.stringify({
+    accessToken:'expiring',expiresAt:Date.now()+15_000
+  })));
+  await page.goto('/user-profile');
+  await expect(page).toHaveURL(/\/login/);
+  await expect(page.getByRole('button',{name:/Continue with Secureflow/})).toBeVisible();
+  expect(await page.evaluate(()=>sessionStorage.getItem('telecore_oidc_session'))).toBeNull();
+  expect(meRequests).toBe(0);
 });

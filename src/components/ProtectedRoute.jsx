@@ -6,13 +6,15 @@ const ProtectedRoute = ({ children }) => {
   const location = useLocation();
   const [version, setVersion] = useState(0);
   const session = getSession({ allowExpiredWithRefresh: true });
-  const valid = Boolean(session?.accessToken && (!session.expiresAt || session.expiresAt > Date.now()));
+  const valid = Boolean(session?.accessToken && (!session.expiresAt || session.expiresAt > Date.now() + (session.refreshToken ? 0 : 30_000)));
 
   useEffect(() => {
     const changed = () => setVersion(v => v + 1);
     const restored = () => changed();
     window.addEventListener('telecore:session-change', changed);
     window.addEventListener('pageshow', restored);
+    // Child effects can invalidate the session before this listener is installed.
+    changed();
     return () => {
       window.removeEventListener('telecore:session-change', changed);
       window.removeEventListener('pageshow', restored);
