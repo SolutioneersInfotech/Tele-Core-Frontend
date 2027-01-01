@@ -98,34 +98,56 @@ const LandingPage = () => {
 
   const scenario = DEMO_SCENARIOS[scenarioIdx];
 
+  const cancelSpeech = () => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try { window.speechSynthesis.cancel(); } catch { /* noop */ }
+    }
+  };
+
+  useEffect(() => () => cancelSpeech(), []);
+
   useEffect(() => {
-    if (!playing) return undefined;
+    if (!playing) {
+      cancelSpeech();
+      return undefined;
+    }
     if (visibleTurns >= scenario.turns.length) {
       setPlaying(false);
       return undefined;
     }
-    timerRef.current = setTimeout(() => {
-      const nextIdx = visibleTurns;
-      setVisibleTurns((v) => v + 1);
-      if (audioOn && typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        try {
-          window.speechSynthesis.cancel();
-          const utter = new SpeechSynthesisUtterance(scenario.turns[nextIdx].text);
-          utter.lang = 'en-IN';
-          window.speechSynthesis.speak(utter);
-        } catch {
-          // ignore browser speech synthesis restriction
-        }
+    let cancelled = false;
+    const advance = () => {
+      if (!cancelled) setVisibleTurns((v) => v + 1);
+    };
+
+    if (audioOn && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try {
+        cancelSpeech();
+        const utter = new SpeechSynthesisUtterance(scenario.turns[visibleTurns - 1].text);
+        utter.lang = 'en-IN';
+        utter.onend = () => {
+          timerRef.current = setTimeout(advance, 500);
+        };
+        utter.onerror = () => {
+          timerRef.current = setTimeout(advance, 1200);
+        };
+        window.speechSynthesis.speak(utter);
+      } catch {
+        timerRef.current = setTimeout(advance, 1800);
       }
-    }, 1800);
-    return () => clearTimeout(timerRef.current);
+    } else {
+      timerRef.current = setTimeout(advance, 1800);
+    }
+    return () => {
+      cancelled = true;
+      clearTimeout(timerRef.current);
+      cancelSpeech();
+    };
   }, [playing, visibleTurns, scenario, audioOn]);
 
   const handleSelectScenario = (idx) => {
     clearTimeout(timerRef.current);
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      try { window.speechSynthesis.cancel(); } catch { /* noop */ }
-    }
+    cancelSpeech();
     setScenarioIdx(idx);
     setVisibleTurns(1);
     setPlaying(false);
@@ -142,6 +164,7 @@ const LandingPage = () => {
 
   const handleResetDemo = () => {
     clearTimeout(timerRef.current);
+    cancelSpeech();
     setPlaying(false);
     setVisibleTurns(1);
   };
