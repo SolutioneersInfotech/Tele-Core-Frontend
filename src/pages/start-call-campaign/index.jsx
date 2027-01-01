@@ -320,6 +320,8 @@ const StartCallGuidedWorkflow = () => {
                 </p>
               ) : (
                 <div className="space-y-4">
+                  {activeSession.carrier === 'exotel' && activeSession.failureReason &&
+                    <p role="alert" className="text-sm text-destructive">{activeSession.failureReason}</p>}
                   {activeSession.carrier && <p className="text-sm">Carrier · {activeSession.carrier} · {activeSession.carrierCost
                     ? [activeSession.carrierCost.amount, activeSession.carrierCost.currency || 'account units'].join(' ')
                     : 'Cost unavailable. Refresh after the call to check.'}</p>}
