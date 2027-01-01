@@ -35,3 +35,5 @@ Register `tele-core-web` in Solutioneers Auth Service (`https://auth.solutioneer
 - Build output directory: `build/` (`npm run build`).
 - [vercel.json](../vercel.json) rewrites all routes (`/(.*)`) to `/index.html` so `/auth/callback`, `/dashboard`, `/agents`, `/privacy`, and `/terms` resolve cleanly on direct navigation.
 - Ensure `https://teleai.solutioneers.in` is added to the backend `CORS_ALLOWED_ORIGINS` exact origin list.
+
+- Cloudflare Pages: publish `build/` with no top-level `404.html` so Pages uses its native SPA fallback. Existing static assets resolve directly and unknown client routes are handled by React Router. Do not reintroduce the former GitHub Pages JavaScript redirect shim: verify direct `/login`, `/auth/callback` and `/dashboard` return the application shell with HTTP 200, preserving the original path and query.
