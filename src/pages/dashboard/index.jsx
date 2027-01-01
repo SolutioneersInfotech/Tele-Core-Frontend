@@ -8,6 +8,7 @@ import { teleCoreApi } from '../../lib/api';
 const Dashboard = () => {
   const [summary, setSummary] = useState(null);
   const [analytics, setAnalytics] = useState(null);
+  const [onboarding, setOnboarding] = useState(null);
   const [rangeDays, setRangeDays] = useState('30');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -20,13 +21,15 @@ const Dashboard = () => {
         const dateFrom = rangeDays !== 'all'
           ? new Date(Date.now() - Number(rangeDays) * 86400000).toISOString()
           : undefined;
-        const [data, analyticsData] = await Promise.all([
+        const [data, analyticsData, onbData] = await Promise.all([
           teleCoreApi.getDashboardSummary(),
           teleCoreApi.getAnalytics({ dateFrom }).catch(() => null),
+          teleCoreApi.getOnboarding().catch(() => null),
         ]);
         if (active) {
           setSummary(data);
           setAnalytics(analyticsData);
+          setOnboarding(onbData);
         }
       } catch (err) {
         if (active) setError(err.message || 'Failed to load dashboard summary.');
@@ -87,6 +90,50 @@ const Dashboard = () => {
             <AlertCircle className="w-4 h-4 flex-shrink-0" />
             <span>{error}</span>
           </div>
+        )}
+
+        {/* TC-13C Quick-Action Shortcuts */}
+        <div className="flex flex-wrap gap-2 text-xs">
+          <Link to="/agents" className="px-3 py-1.5 rounded-lg border border-border bg-card hover:bg-muted font-medium">Create AI Agent</Link>
+          <Link to="/start-call-campaign" className="px-3 py-1.5 rounded-lg border border-border bg-card hover:bg-muted font-medium">Make Phone Call</Link>
+          <Link to="/campaigns" className="px-3 py-1.5 rounded-lg border border-border bg-card hover:bg-muted font-medium">Create Campaign</Link>
+          <Link to="/call-history" className="px-3 py-1.5 rounded-lg border border-border bg-card hover:bg-muted font-medium">Call History</Link>
+          <Link to="/leads" className="px-3 py-1.5 rounded-lg border border-border bg-card hover:bg-muted font-medium">Leads</Link>
+          <Link to="/readiness" className="px-3 py-1.5 rounded-lg border border-border bg-card hover:bg-muted font-medium">Configure Providers</Link>
+        </div>
+
+        {/* TC-13B Persistent Onboarding Checklist */}
+        {onboarding && !onboarding.state?.dismissed && onboarding.progressPct < 100 && (
+          <section className="bg-card border border-primary/30 rounded-xl p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-semibold text-foreground">Setup Checklist ({onboarding.progressPct}% complete)</h2>
+                <p className="text-xs text-muted-foreground">Complete prerequisites below or continue the guided setup wizard.</p>
+              </div>
+              <div className="flex gap-2">
+                <Link to="/onboarding"><Button size="sm">Continue Setup</Button></Link>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={async () => {
+                    await teleCoreApi.updateOnboarding({ dismissed: true }).catch(() => {});
+                    setOnboarding((prev) => (prev ? { ...prev, state: { ...prev.state, dismissed: true } } : prev));
+                  }}
+                >
+                  Dismiss
+                </Button>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2 text-xs">
+              {(onboarding.checklist || []).map((item) => (
+                <Link key={item.id} to={item.actionPath} className="flex items-center justify-between border border-border rounded-lg px-3 py-2 hover:bg-muted/50">
+                  <span className={item.done ? 'line-through text-muted-foreground' : 'text-foreground font-medium'}>
+                    {item.done ? '✓ ' : '○ '}{item.title}
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </section>
         )}
 
         {loading ? (
